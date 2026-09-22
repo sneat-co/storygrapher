@@ -1,0 +1,5 @@
+subject_id: alice
+predicate: alliedWith
+object_id: mara
+from_event_id: alliance-renewed
+status: canonical

@@ -1,0 +1,4 @@
+subject_id: alice
+predicate: siblingOf
+object_id: bob
+status: canonical

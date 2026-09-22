@@ -1,0 +1,10 @@
+title: Alice finds the ledger
+chapter_id: chapter-09
+world_at: '2018-04-03'
+order: 1
+actor_id: alice
+action: finds
+target_id: ledger
+status: canonical
+source: chapter-09
+physical: true

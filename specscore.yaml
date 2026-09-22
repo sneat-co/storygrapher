@@ -1,0 +1,10 @@
+# SpecScore Repo Config Schema: https://specscore.md/repo-config
+
+project:
+    title: StoryGrapher
+    host: github.com
+    org: sneat-co
+    repo: storygrapher
+
+# Required before using Plan commands; may point to this repository.
+plans_repo: sneat-co/storygrapher

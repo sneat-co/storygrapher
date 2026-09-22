@@ -1,0 +1,23 @@
+titles:
+  en: Entities
+record_file:
+  name: '{key}.md'
+  type: map[string]any
+  format: markdown
+  content_field: content
+columns:
+  kind:
+    type: string
+    required: true
+  name:
+    type: string
+    required: true
+  status:
+    type: string
+    required: false
+  born:
+    type: date
+    required: false
+  content:
+    type: string
+    required: false

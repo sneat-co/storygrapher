@@ -1,0 +1,46 @@
+titles:
+  en: Events
+record_file:
+  name: '{key}.yaml'
+  type: map[string]any
+  format: yaml
+columns:
+  title:
+    type: string
+    required: true
+  chapter_id:
+    type: string
+    required: true
+    foreign_key: chapters
+  world_at:
+    type: date
+    required: false
+  order:
+    type: int
+    required: true
+  actor_id:
+    type: string
+    required: false
+    foreign_key: entities
+  action:
+    type: string
+    required: false
+  target_id:
+    type: string
+    required: false
+    foreign_key: entities
+  frame:
+    type: string
+    required: false
+  content:
+    type: string
+    required: false
+  status:
+    type: string
+    required: true
+  source:
+    type: string
+    required: true
+  physical:
+    type: bool
+    required: true

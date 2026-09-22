@@ -1,0 +1,3 @@
+default_namespace: story
+languages:
+  - required: en

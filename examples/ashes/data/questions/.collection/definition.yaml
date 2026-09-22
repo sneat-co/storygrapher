@@ -1,0 +1,21 @@
+titles:
+  en: Questions
+record_file:
+  name: '{key}.md'
+  type: map[string]any
+  format: markdown
+  content_field: content
+columns:
+  title:
+    type: string
+    required: true
+  status:
+    type: string
+    required: true
+  related_id:
+    type: string
+    required: false
+    foreign_key: entities
+  content:
+    type: string
+    required: false

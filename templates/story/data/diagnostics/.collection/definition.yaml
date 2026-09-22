@@ -1,0 +1,34 @@
+titles:
+  en: Diagnostics
+record_file:
+  name: '{key}.yaml'
+  type: map[string]any
+  format: yaml
+columns:
+  code:
+    type: string
+    required: true
+  severity:
+    type: string
+    required: true
+  entity_id:
+    type: string
+    required: false
+    foreign_key: entities
+  proposed_event_id:
+    type: string
+    required: false
+    foreign_key: events
+  conflicts_with_id:
+    type: string
+    required: false
+    foreign_key: events
+  status:
+    type: string
+    required: true
+  rationale:
+    type: string
+    required: false
+  content:
+    type: string
+    required: false

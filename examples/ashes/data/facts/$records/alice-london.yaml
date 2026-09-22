@@ -1,0 +1,6 @@
+subject_id: alice
+predicate: livesAt
+value: london
+status: canonical
+source: author decision 2
+from_event_id: bob-death

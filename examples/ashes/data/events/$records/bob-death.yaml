@@ -1,0 +1,9 @@
+title: Bob dies in the fire
+chapter_id: chapter-07
+world_at: '2018-04-01'
+order: 1
+actor_id: bob
+action: dies
+status: canonical
+source: chapter-07
+physical: false

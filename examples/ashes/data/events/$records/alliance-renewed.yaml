@@ -1,0 +1,10 @@
+title: Alice and Mara reconcile
+chapter_id: chapter-14
+world_at: '2018-04-08'
+order: 1
+actor_id: alice
+action: reconciles
+target_id: mara
+status: canonical
+source: chapter-14
+physical: false

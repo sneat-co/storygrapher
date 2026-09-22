@@ -1,0 +1,29 @@
+titles:
+  en: Relationships
+record_file:
+  name: '{key}.yaml'
+  type: map[string]any
+  format: yaml
+columns:
+  subject_id:
+    type: string
+    required: true
+    foreign_key: entities
+  predicate:
+    type: string
+    required: true
+  object_id:
+    type: string
+    required: true
+    foreign_key: entities
+  from_event_id:
+    type: string
+    required: false
+    foreign_key: events
+  until_event_id:
+    type: string
+    required: false
+    foreign_key: events
+  status:
+    type: string
+    required: true

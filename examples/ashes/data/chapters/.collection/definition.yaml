@@ -1,0 +1,17 @@
+titles:
+  en: Chapters
+record_file:
+  name: '{key}.md'
+  type: map[string]any
+  format: markdown
+  content_field: content
+columns:
+  number:
+    type: int
+    required: true
+  title:
+    type: string
+    required: true
+  content:
+    type: string
+    required: false

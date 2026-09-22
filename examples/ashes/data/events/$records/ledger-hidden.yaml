@@ -1,0 +1,11 @@
+title: The ledger is hidden
+chapter_id: chapter-07
+world_at: '2018-03-30'
+order: 2
+actor_id: bob
+action: hides
+target_id: ledger
+frame: flashback
+status: canonical
+source: chapter-07
+physical: true

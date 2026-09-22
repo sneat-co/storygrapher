@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storygrapher"
+version = "0.1.0"
+description = "Git-native structured context for AI-assisted storytelling"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6,<7"]
+
+[project.scripts]
+storygrapher = "storygrapher.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["storygrapher*"]

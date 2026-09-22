@@ -1,0 +1,7 @@
+entities: data/entities
+chapters: data/chapters
+events: data/events
+relationships: data/relationships
+facts: data/facts
+questions: data/questions
+diagnostics: data/diagnostics

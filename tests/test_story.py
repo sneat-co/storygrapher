@@ -52,12 +52,24 @@ class StoryGraphTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             project = Path(root) / "story"
             shutil.copytree(template, project)
-            (project / "entities" / "test-boy.md").write_text(
+            (project / "entities" / "test-boy").mkdir()
+            (project / "entities" / "test-boy" / "README.md").write_text(
                 "---\nkind: character\nname: Test boy\n---\nA test character.\n"
+            )
+            (project / "entities" / "test-boy" / "portrait.png").write_bytes(b"image")
+            (project / "chapters" / "opening").mkdir()
+            (project / "chapters" / "opening" / "README.md").write_text(
+                "---\nnumber: 1\ntitle: Opening\n---\nFirst chapter.\n"
+            )
+            (project / "events" / "arrival").mkdir()
+            (project / "events" / "arrival" / "record.yaml").write_text(
+                "title: Arrival\nchapter_id: opening\norder: 1\nstatus: proposed\nsource: test\nphysical: false\n"
             )
             graph = load(project)
             self.assertIn("test-boy", graph["entities"])
-            self.assertEqual(graph.record_paths[("entities", "test-boy")], "entities/test-boy.md")
+            self.assertIn("arrival", graph["events"])
+            self.assertEqual(graph.record_paths[("entities", "test-boy")], "entities/test-boy/README.md")
+            self.assertEqual(graph.record_paths[("events", "arrival")], "events/arrival/record.yaml")
             self.assertEqual(validate(graph), [])
 
     def test_unknown_reference(self):

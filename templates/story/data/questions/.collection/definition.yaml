@@ -19,3 +19,11 @@ columns:
   content:
     type: string
     required: false
+  revealed_in_chapter_id:
+    type: string
+    required: false
+    foreign_key: chapters
+  revealed_in_scene_id:
+    type: string
+    required: false
+    foreign_key: scenes

@@ -5,3 +5,6 @@ relationships: data/relationships
 facts: data/facts
 questions: data/questions
 diagnostics: data/diagnostics
+scenes: data/scenes
+knowledge: data/knowledge
+plotlines: data/plotlines

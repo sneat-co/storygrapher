@@ -1,0 +1,43 @@
+titles:
+  en: Scenes
+record_file:
+  name: '{key}.md'
+  type: map[string]any
+  format: markdown
+  content_field: content
+columns:
+  title:
+    type: string
+    required: true
+  status:
+    type: string
+    required: true
+  chapter_id:
+    type: string
+    required: false
+    foreign_key: chapters
+  event_id:
+    type: string
+    required: false
+    foreign_key: events
+  pov_id:
+    type: string
+    required: false
+    foreign_key: entities
+  location_id:
+    type: string
+    required: false
+    foreign_key: entities
+  content:
+    type: string
+    required: false
+  order:
+    type: int
+    required: false
+  frame:
+    type: string
+    required: false
+  entity_ids:
+    type: any
+    required: false
+    foreign_key: entities

@@ -1,0 +1,9 @@
+# Clean-room StoryGrapher exercise — 2026-09-22
+
+A fresh `gpt-5.6-sol` agent on the local host received only the repository README, `skills/storygrapher/SKILL.md`, and this writer prompt: “Alice secretly learns that Bob has died in chapter 9, but readers learn in chapter 12 flashback; propose a scene and knowledge record without claiming canon.” The agent copied `examples/ashes` to `/tmp/storygrapher-cleanroom.ueQkcC/ashes` and edited only that temporary copy.
+
+It queried `context alice bob`, then created a proposed chapter-12 flashback scene, proposed event dated in chapter-9 world time, proposed supporting fact, and proposed knowledge record with acquisition event and chapter-12 reader reveal. `storygrapher validate` returned `[]` with exit 0; `ingitdb validate` accepted all new records. A deliberate scene reference to nonexistent `chapter-99-missing` produced StoryGrapher `unknown_reference` with path `data/scenes/$records/dangling-chapter-test.md`, field `chapter_id`, and exit 1. The installed inGitDB validator returned exit 0 for that same dangling foreign key, confirming the reason StoryGrapher checks declared references itself.
+
+Observed limits: the knowledge schema requires a supporting fact even where a death event exists; this is intentional single-source linking but can feel redundant. The agent represented “chapter 9 timeframe” with an actual world date, because the model separates world time from chapter reveal time. Pacing of the delayed reveal remains an editorial judgment. No actual story repository or StoryGrapher working tree was changed by this exercise.
+
+The later adversarial review found additional temporal and reader-visibility bugs; fixes and regression tests were added after this exercise. The original clean-room observation remains recorded here rather than presented as proof of those later fixes.

@@ -32,3 +32,20 @@ columns:
   content:
     type: string
     required: false
+  source_kind:
+    type: string
+    required: false
+  source_ref:
+    type: string
+    required: false
+  derived_from:
+    type: any
+    required: false
+  revealed_in_chapter_id:
+    type: string
+    required: false
+    foreign_key: chapters
+  revealed_in_scene_id:
+    type: string
+    required: false
+    foreign_key: scenes

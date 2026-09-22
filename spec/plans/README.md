@@ -11,6 +11,7 @@ Canonical index of all plans in this repository. Each plan is a single Markdown 
 | Plan | Status | Source | Date | Owner |
 |---|---|---|---|---|
 | [story-graph-mvp](story-graph-mvp/README.md) | Draft | story-graph-mvp | 2026-09-22 | alex |
+| [temporal-graph-context](temporal-graph-context/README.md) | Draft | temporal-graph-context | 2026-09-22 | alex |
 
 ## Recently Closed
 

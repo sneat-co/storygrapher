@@ -32,3 +32,21 @@ columns:
   content:
     type: string
     required: false
+  category:
+    type: string
+    required: false
+  rule_id:
+    type: string
+    required: false
+  confidence:
+    type: string
+    required: false
+  evidence_ids:
+    type: any
+    required: false
+  source_location:
+    type: string
+    required: false
+  resolution:
+    type: string
+    required: false

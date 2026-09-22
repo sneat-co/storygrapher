@@ -44,3 +44,24 @@ columns:
   physical:
     type: bool
     required: true
+  scene_id:
+    type: string
+    required: false
+    foreign_key: scenes
+  participant_ids:
+    type: any
+    required: false
+    foreign_key: entities
+  plotline_ids:
+    type: any
+    required: false
+    foreign_key: plotlines
+  source_kind:
+    type: string
+    required: false
+  source_ref:
+    type: string
+    required: false
+  derived_from:
+    type: any
+    required: false

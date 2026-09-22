@@ -21,3 +21,6 @@ columns:
   content:
     type: string
     required: false
+  aliases:
+    type: any
+    required: false

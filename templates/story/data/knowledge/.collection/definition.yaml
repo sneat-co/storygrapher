@@ -1,0 +1,36 @@
+titles:
+  en: Knowledge
+record_file:
+  name: '{key}.yaml'
+  type: map[string]any
+  format: yaml
+columns:
+  knower_id:
+    type: string
+    required: true
+    foreign_key: entities
+  fact_id:
+    type: string
+    required: true
+    foreign_key: facts
+  acquired_in_event_id:
+    type: string
+    required: false
+    foreign_key: events
+  revealed_in_chapter_id:
+    type: string
+    required: false
+    foreign_key: chapters
+  revealed_in_scene_id:
+    type: string
+    required: false
+    foreign_key: scenes
+  status:
+    type: string
+    required: true
+  source:
+    type: string
+    required: true
+  content:
+    type: string
+    required: false

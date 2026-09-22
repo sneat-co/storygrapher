@@ -1,0 +1,37 @@
+titles:
+  en: Plotlines
+record_file:
+  name: '{key}.md'
+  type: map[string]any
+  format: markdown
+  content_field: content
+columns:
+  title:
+    type: string
+    required: true
+  status:
+    type: string
+    required: true
+  entity_ids:
+    type: any
+    required: false
+    foreign_key: entities
+  chapter_ids:
+    type: any
+    required: false
+    foreign_key: chapters
+  event_ids:
+    type: any
+    required: false
+    foreign_key: events
+  content:
+    type: string
+    required: false
+  revealed_in_chapter_id:
+    type: string
+    required: false
+    foreign_key: chapters
+  revealed_in_scene_id:
+    type: string
+    required: false
+    foreign_key: scenes

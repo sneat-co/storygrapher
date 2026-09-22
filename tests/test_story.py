@@ -47,6 +47,19 @@ class StoryGraphTests(unittest.TestCase):
             self.assertEqual(graph.record_paths[("plotlines", "hidden-truth")], "data/plotlines/hidden-truth.md")
             self.assertEqual(validate(graph), [])
 
+    def test_starter_template_uses_root_level_collections(self):
+        template = SAMPLE.parents[1] / "templates" / "story"
+        with tempfile.TemporaryDirectory() as root:
+            project = Path(root) / "story"
+            shutil.copytree(template, project)
+            (project / "entities" / "test-boy.md").write_text(
+                "---\nkind: character\nname: Test boy\n---\nA test character.\n"
+            )
+            graph = load(project)
+            self.assertIn("test-boy", graph["entities"])
+            self.assertEqual(graph.record_paths[("entities", "test-boy")], "entities/test-boy.md")
+            self.assertEqual(validate(graph), [])
+
     def test_unknown_reference(self):
         self.graph["events"]["ledger-found"]["actor_id"] = "nobody"
         self.assertIn("unknown_reference", {i["code"] for i in validate(self.graph)})

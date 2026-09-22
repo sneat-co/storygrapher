@@ -28,6 +28,25 @@ class StoryGraphTests(unittest.TestCase):
         self.assertIn("secret-revealed", {e["id"] for e in neighborhood["events"]})
         self.assertIn("chapter-12", {c["id"] for c in neighborhood["chapters"]})
 
+    def test_flat_records_dir_loads_records_and_skips_readme(self):
+        with tempfile.TemporaryDirectory() as root:
+            project = Path(root) / "story"
+            shutil.copytree(SAMPLE, project)
+            base = project / "data" / "plotlines"
+            definition = base / ".collection" / "definition.yaml"
+            definition.write_text(definition.read_text().replace(
+                "record_file:\n", "record_file:\n  records_dir: '.'\n  exclude_regex: '^README\\.md$'\n"
+            ))
+            for path in (base / "$records").iterdir():
+                path.rename(base / path.name)
+            (base / "$records").rmdir()
+            (base / "README.md").write_text("# Browse plotlines\n")
+            graph = load(project)
+            self.assertIn("hidden-truth", graph["plotlines"])
+            self.assertNotIn("README", graph["plotlines"])
+            self.assertEqual(graph.record_paths[("plotlines", "hidden-truth")], "data/plotlines/hidden-truth.md")
+            self.assertEqual(validate(graph), [])
+
     def test_unknown_reference(self):
         self.graph["events"]["ledger-found"]["actor_id"] = "nobody"
         self.assertIn("unknown_reference", {i["code"] for i in validate(self.graph)})

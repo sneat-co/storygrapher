@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -66,10 +67,17 @@ def load(project: Path) -> dict[str, dict[str, dict]]:
         if not isinstance(definition, dict):
             raise ValueError(f"collection definition must be a mapping: {definition_path}")
         graph.definitions[collection] = definition
-        directory = base / "$records"
+        record_file = definition.get("record_file") or {}
+        records_dir = record_file.get("records_dir", "$records")
+        directory = base if records_dir == "." else base / records_dir
+        name_template = record_file.get("name", "{key}.yaml")
+        pattern = name_template.replace("{key}", "*")
+        excluded = re.compile(record_file["exclude_regex"]) if record_file.get("exclude_regex") else None
         records = {}
-        for path in sorted(directory.glob("*")):
-            if path.suffix not in (".yaml", ".md"):
+        for path in sorted(directory.glob(pattern)):
+            if not path.is_file() or path.suffix not in (".yaml", ".md"):
+                continue
+            if excluded and excluded.search(path.name):
                 continue
             if path.stem in records:
                 raise ValueError(f"duplicate ID: {collection}/{path.stem}")

@@ -7,4 +7,4 @@ questions: data/questions
 diagnostics: data/diagnostics
 scenes: data/scenes
 knowledge: data/knowledge
-plotlines: data/plotlines
+plotlines: plotlines

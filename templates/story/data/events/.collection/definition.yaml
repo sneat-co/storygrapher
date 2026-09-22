@@ -1,6 +1,7 @@
 titles:
   en: Events
 record_file:
+  records_dir: '.'
   name: '{key}.yaml'
   type: map[string]any
   format: yaml

@@ -72,6 +72,7 @@ def load(project: Path) -> dict[str, dict[str, dict]]:
         directory = base if records_dir == "." else base / records_dir
         name_template = record_file.get("name", "{key}.yaml")
         pattern = name_template.replace("{key}", "*")
+        key_pattern = re.compile("^" + re.escape(name_template).replace(r"\{key\}", r"(?P<key>[^/]+)") + "$")
         excluded = re.compile(record_file["exclude_regex"]) if record_file.get("exclude_regex") else None
         records = {}
         for path in sorted(directory.glob(pattern)):
@@ -79,10 +80,16 @@ def load(project: Path) -> dict[str, dict[str, dict]]:
                 continue
             if excluded and excluded.search(path.name):
                 continue
-            if path.stem in records:
-                raise ValueError(f"duplicate ID: {collection}/{path.stem}")
-            records[path.stem] = read_record(path)
-            graph.record_paths[(collection, path.stem)] = str(path.relative_to(project))
+            match = key_pattern.fullmatch(path.relative_to(directory).as_posix())
+            if not match:
+                continue
+            key = match.group("key")
+            if key in records:
+                raise ValueError(f"duplicate ID: {collection}/{key}")
+            record = read_record(path)
+            record["id"] = key
+            records[key] = record
+            graph.record_paths[(collection, key)] = str(path.relative_to(project))
         graph[collection] = records
     for collection in COLLECTIONS:
         graph.setdefault(collection, {})

@@ -2,8 +2,7 @@ titles:
   en: Plotlines
 record_file:
   records_dir: '.'
-  name: '{key}.md'
-  exclude_regex: '^README\.md$'
+  name: '{key}/README.md'
   type: map[string]any
   format: markdown
   content_field: content

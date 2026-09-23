@@ -9,9 +9,16 @@ StoryGrapher is a codename and an MVP. The reusable primitives could eventually 
 ## Install
 
 StoryGrapher is a Go CLI. This repository is private, so `go install` needs
-`GOPRIVATE` set:
+`GOPRIVATE` set, and `git` itself needs to authenticate to github.com over
+HTTPS to fetch a private module — `GOPRIVATE` alone only tells the Go
+toolchain to skip the public module proxy/checksum database for this path,
+not how to authenticate. If you have the [GitHub CLI](https://cli.github.com/)
+installed and are logged in, `gh auth setup-git` configures a git credential
+helper from your existing `gh` login (run it once per machine); otherwise use
+an SSH remote or a personal access token instead:
 
 ```sh
+gh auth setup-git   # once per machine, if using gh for auth
 GOPRIVATE=github.com/sneat-co go install github.com/sneat-co/storygrapher/cmd/storygrapher@latest
 ```
 

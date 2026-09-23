@@ -24,12 +24,18 @@ was evaluated.
 An earlier version of this port's `graph.go` doc comment claimed
 `ingitdb-go` (as of the v0.7.0 module cached at the time) had no primitive
 matching "walk root-collections.yaml, apply a collection's name template,
-return maps of records" — an adversarial review (2026-09-23,
-docs/reviews/design-review-2026-09-23.md's SERIOUS finding #8) established
-that claim was factually wrong: `ingitdb-go` v0.7.0 does expose
-`validator.ReadDefinition` and
-`materializer.NewFileRecordsReader().ReadRecords()`, a pairing that could
-plausibly have been assembled into most of what this loader does.
+return maps of records" — the round-1 PR #10 review (not
+docs/reviews/design-review-2026-09-23.md, a separate, earlier Python-era
+design document that does not discuss ingitdb-go's Go API at all —
+round-2 review finding #7 caught the misattribution) established that
+claim was factually wrong: `ingitdb-go` v0.7.0 does expose
+`validator.ReadDefinition`, `materializer.NewFileRecordsReader().ReadRecords()`,
+and record-content parsing down to the field level in
+`ingitdb/parse.go:79`'s `ParseRecordContentForCollection` (verified
+directly against the `ingitdb/v0.7.0` git tag, since the cached Go module
+proxy copy's package layout does not match the tagged source tree) — a
+pairing that could plausibly have been assembled into most of what this
+loader does.
 
 ## Decision
 

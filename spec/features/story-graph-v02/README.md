@@ -15,7 +15,7 @@ Separate world events from ordered beats, give facts in-world truth and holder s
 
 This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections.
 
-The founder decided twenty-one format questions on 2026-09-23. They are listed in the [Decision register](#decision-register) and quoted where they apply, each marked **Decided (founder, 2026-09-23, decision N)**. A Decided block holds only the founder's chosen option. Every other rule, default and example in this spec is the spec author's proposal, based on the review. Each proposal is listed under [Open Questions](#open-questions), so that it can be reviewed.
+The founder decided twenty-one format questions on 2026-09-23. They are listed in the [Decision register](#decision-register) and quoted where they apply, each marked **Decided (founder, 2026-09-23, decision N)**. A Decided block holds only the founder's chosen option. The implementation language, Go, is a separate founder instruction, quoted verbatim in [Behavior](#behavior). Every other rule, default and example in this spec is the spec author's proposal, based on the review. Each proposal is listed under [Open Questions](#open-questions), so that it can be reviewed.
 
 ## Problem
 
@@ -32,21 +32,21 @@ The v0.1 format was stress-tested against Famine's Castle (`trakhimenok/famines-
 
 ## Behavior
 
-**Implementation target.** The founder wrote, in a message of 2026-09-23 that is not one of the numbered decisions: "Yes, I want it to be Go, make it go. Maybe use CodeGrpaher as a base?" (sic). Validators for everything below therefore live in the `storygrapher` binary, written in Go. How the binary loads inGitDB records and whether CodeGrapher is a base (the review's M6 and E5) are recorded in the decision record of [PR #10](https://github.com/sneat-co/storygrapher/pull/10), the Go port. This spec does not decide them and does not depend on them. Every rule and acceptance criterion below is stated as observable behaviour of the `storygrapher` CLI: its commands, findings and exit codes.
+**Implementation target. Founder instruction (verbatim), 2026-09-23,** given in the founder's own message rather than as one of the numbered multiple-choice decisions: "Yes, I want it to be Go, make it go. Maybe use CodeGrpaher as a base?" (sic). Validators for everything below therefore live in the `storygrapher` binary, written in Go. How the binary loads inGitDB records and whether CodeGrapher is a base (the review's M6 and E5) are recorded in the decision record of [PR #10](https://github.com/sneat-co/storygrapher/pull/10), the Go port. This spec does not decide them and does not depend on them. Every rule and acceptance criterion below is stated as observable behaviour of the `storygrapher` CLI: its commands, findings and exit codes.
 
 ### Decision register
 
-The founder chose each option below from a multiple-choice question on 2026-09-23. "Verbatim" means the option's label and description are quoted exactly as relayed. "Relayed summary" means the coordinator relayed the label verbatim and summarised the description. Where decision 2 was chosen, the option's preview showed the heading `### The crossing {#crossing-memory}`, so the founder saw the `{#id}` heading syntax. A consequence the founder did not decide, but that follows from it: GitHub renders `{#id}` literally in a heading.
+The founder chose each option below from a multiple-choice question on 2026-09-23. Every label and description is quoted verbatim from the founder's selections. Decision 2's preview, which the founder saw and selected, contained the heading `### The crossing {#crossing-memory}`. A consequence the founder was not asked about: GitHub renders `{#id}` literally in a heading.
 
 | # | Question | Chosen option | Option text | Source |
 | --- | --- | --- | --- | --- |
-| 1 | Where beats live | "In the chapter file" | Each chapter's planning file lists its beats; a beat's position in the list is its order. No scenes collection. | Relayed summary |
-| 2 | Beat syntax | "List in front matter" | Structured `beats:` list in chapter front matter; prose below keeps one heading per beat matched by ID (e.g. `### The crossing {#crossing-memory}`), validator checks 1:1. | Relayed summary |
-| 3 | Truth values | "Two values" | truth: true \| false \| undecided \| ambiguous. undecided = author to-do, surfaces in open-decision lists; ambiguous = deliberate, agents must protect and never resolve. | Relayed summary |
-| 4 | Stances | "7 stances, explicit unaware" | knows, believes, suspects, claims, denies, disbelieves, unaware; unaware is an enforced constraint; no entry = not recorded; each stance may have from/until events. | Relayed summary |
-| 5 | ID clashes | "Type the clashing ones" | IDs unique per collection; bare [[id]] must be unique across the story; clashing IDs must be typed ([[questions/protagonist]]); validator lists clashes; no forced renames. | Relayed summary |
+| 1 | Where beats live | "In the chapter file (Recommended)" | "Each chapter's planning file lists its beats; a beat's position in the list is its order. What Famine's Castle already does by hand. No extra files, no order numbers to collide. Two agents editing one chapter's plan can conflict." | Verbatim |
+| 2 | Beat syntax | "List in front matter (Recommended)" | "Structured beat list at the top of the file (as in the previous preview); the prose below keeps one heading per beat, matched by ID, and the validator checks they match 1:1. Easiest to parse and query; the top block can get long for big chapters." | Verbatim |
+| 3 | Truth values | "Two values (Recommended)" | "truth: true \| false \| undecided \| ambiguous. 'undecided' is a to-do for you and shows up in lists of open decisions; 'ambiguous' is a design choice agents must protect and never resolve." | Verbatim |
+| 4 | Stances | "7 stances, explicit unaware (Recommended)" | "knows, believes, suspects, claims, denies, disbelieves, unaware. 'unaware' is an explicit rule the validator enforces (Kelleher can't act on the button's meaning); no entry just means 'not recorded yet'. Each stance can start/end at an event." | Verbatim |
+| 5 | ID clashes | "Type the clashing ones (Recommended)" | "IDs stay unique per collection as today. A bare [[id]] must be unique across the story; for the 7 clashing IDs you write the collection too, e.g. [[questions/protagonist]]. The validator lists clashes. No renames forced." | Verbatim |
 | 6 | Kinds | "Nested folders" | "entities/&lt;id&gt;/ holds README, attached files, and declared sub-collections (documents/, places/, …). artifacts/food and artifacts/pupil-files move into their owners; one-parent rule; IDs unique story-wide." The founder's own words before choosing: "Can it be nested dirs/folders entity + artefacts? So a folder can contain other folders and some artefacts" | Verbatim |
-| 7 | Status vocabulary (M3) | "One ladder + question state" | status: idea → proposed → accepted → canonical, plus rejected and superseded (with superseded_by), each defined in one sentence. Questions add a separate state: open \| resolved \| dropped. 'disputed' moves to truth (ambiguous/undecided). planned/candidate → proposed. | Relayed summary |
+| 7 | Status vocabulary (M3) | "One ladder + question state (Recommended)" | "status: idea → proposed → accepted → canonical, plus rejected and superseded (with superseded_by), each defined in one sentence. Questions add a separate state: open \| resolved \| dropped. 'disputed' moves to truth (ambiguous/undecided). planned/candidate → proposed." | Verbatim |
 | 8 | Generated References (M4) | "Keep in README, tools ignore it" | "Leave the generated block in each README; StoryGrapher strips it when loading (already being built). Browsing unchanged, agent cost fixed, but the 36-file rewrites and merge conflicts stay." | Verbatim |
 | 9 | Event placement (M1) | "Events world-only" | "An event says what happened, who, where and when in the story world. Which chapter shows it comes from the beats that depict it (a derived 'first shown in'). chapter_id/order become optional now and are removed after migration; the validator warns when an event is depicted by no beat." | Verbatim |
 | 10 | ID scope in the entity tree | "Yes: unique across the tree" | "No two things anywhere under entities/ (at any depth) share a folder name, so [[kelleher-office]] always finds one place even after moving folders. Clashes with other collections stay allowed and use typed links. No renames needed today." | Verbatim |
@@ -80,11 +80,13 @@ Spec author's detail:
 - A stored `chapter_id` or `order` on an event is `legacy_field` (error), per decision 18. The migration removes both in the same release.
 - An event that no beat depicts is `event_not_depicted` (warning). Off-page backstory (for example the source bible's "the director's child underwent an early version of the program") is a legitimate undepicted event, so this is a warning, not an error.
 
-**Beats.** **Decided (founder, 2026-09-23, decision 1),** "In the chapter file": each chapter's planning file lists its beats; a beat's position in the list is its order. No scenes collection.
+**Beats.** **Decided (founder, 2026-09-23, decision 1),** "In the chapter file (Recommended)": "Each chapter's planning file lists its beats; a beat's position in the list is its order. What Famine's Castle already does by hand. No extra files, no order numbers to collide. Two agents editing one chapter's plan can conflict."
 
-**Decided (founder, 2026-09-23, decision 2),** "List in front matter": a structured `beats:` list in chapter front matter; the prose below keeps one heading per beat matched by ID (e.g. `### The crossing {#crossing-memory}`), validator checks 1:1.
+A consequence the spec author draws from it: there is no `scenes` collection.
 
-The founder saw that example heading in the chosen option's preview. GitHub renders `{#id}` literally in the heading. That is an accepted consequence of the chosen syntax, not a separate decision.
+**Decided (founder, 2026-09-23, decision 2),** "List in front matter (Recommended)": "Structured beat list at the top of the file (as in the previous preview); the prose below keeps one heading per beat, matched by ID, and the validator checks they match 1:1. Easiest to parse and query; the top block can get long for big chapters."
+
+The option's preview, which the founder saw and selected, contained `### The crossing {#crossing-memory}`. The spec author's detail: the beat list is the front-matter key `beats:`, and a beat heading ends with `{#id}`. GitHub renders `{#id}` literally in the heading, a consequence the founder was not asked about.
 
 Spec author's detail. Beat fields (types and targets are in the [v0.2 profile](#the-v02-profile)):
 
@@ -116,7 +118,7 @@ The before/after for Chapter 1 below shows the syntax on real data.
 
 A fact states a proposition once, and perspectives attach to it. `knowledge` merges into it.
 
-**`truth`.** **Decided (founder, 2026-09-23, decision 3),** "Two values": `truth: true | false | undecided | ambiguous`. `undecided` is an author to-do and surfaces in open-decision lists; `ambiguous` is deliberate, and agents must protect it and never resolve it.
+**`truth`.** **Decided (founder, 2026-09-23, decision 3),** "Two values (Recommended)": "truth: true | false | undecided | ambiguous. 'undecided' is a to-do for you and shows up in lists of open decisions; 'ambiguous' is a design choice agents must protect and never resolve."
 
 Spec author's detail:
 
@@ -128,7 +130,7 @@ Spec author's detail:
 
 A fact without `truth` is `missing_truth` (error). No loader or migration step assigns a default.
 
-**`held_by`.** **Decided (founder, 2026-09-23, decision 4),** "7 stances, explicit unaware": `knows`, `believes`, `suspects`, `claims`, `denies`, `disbelieves`, `unaware`; `unaware` is an enforced constraint; no entry means "not recorded"; each stance may have `from`/`until` events.
+**`held_by`.** **Decided (founder, 2026-09-23, decision 4),** "7 stances, explicit unaware (Recommended)": "knows, believes, suspects, claims, denies, disbelieves, unaware. 'unaware' is an explicit rule the validator enforces (Kelleher can't act on the button's meaning); no entry just means 'not recorded yet'. Each stance can start/end at an event."
 
 **Decided (founder, 2026-09-23, decision 20),** "Optional status + source": "Each held_by entry may add status (default: the fact's status) and source. Agents' guesses stay 'proposed' until you accept them, as with every other record."
 
@@ -176,13 +178,13 @@ Spec author's detail: a hand-written `knows` on a `truth: false` fact is `knows_
 **Other rules** (spec author's detail):
 
 - **Derived, never stored:** a mistaken belief is `believes` on a `truth: false` fact or `disbelieves` on a `truth: true` fact. A rumour is a `believes` or `claims` stance by a holder of kind `group` on an `undecided` or `ambiguous` fact.
-- A fact's `from_event_id`/`until_event_id` remain its validity window, with the v0.1 convention (from inclusive, until exclusive). A missing bound is not recorded: no rule treats the fact as holding before a missing `from` or after a missing `until`.
+- A fact's `from_event_id`/`until_event_id` remain its validity window, with the v0.1 convention (from inclusive, until exclusive). A missing bound keeps its v0.1 meaning: the window is open on that side, and `context` treats the fact as active there. `knows_before_fact` (next rule) needs a recorded `from_event_id` and never fires without one.
 - **Stances and the validity window.** A character's `knows` window that provably starts before the fact's `from_event_id` is `knows_before_fact` (error): nobody can know a state of affairs before it holds. Every other stance may start earlier (a character can believe, suspect, claim, deny or disbelieve something before it is true, or be unaware of it), and every stance may continue after the fact's `until_event_id` (knowing that something was so). Reader stances are not compared with world time.
 - A declared `knowledge` collection is `legacy_collection` (error). The migration maps each knowledge record to one `held_by` entry.
 
 ### M3. One authorial status vocabulary; question `state`
 
-**Decided (founder, 2026-09-23, decision 7),** "One ladder + question state": `status: idea → proposed → accepted → canonical`, plus `rejected` and `superseded` (with `superseded_by`), each defined in one sentence. Questions add a separate `state: open | resolved | dropped`. `disputed` moves to truth (`ambiguous`/`undecided`). `planned`/`candidate` → `proposed`.
+**Decided (founder, 2026-09-23, decision 7),** "One ladder + question state (Recommended)": "status: idea → proposed → accepted → canonical, plus rejected and superseded (with superseded_by), each defined in one sentence. Questions add a separate state: open | resolved | dropped. 'disputed' moves to truth (ambiguous/undecided). planned/candidate → proposed."
 
 Spec author's detail (the one-sentence definitions below are the spec author's wording):
 
@@ -230,7 +232,7 @@ Spec author's detail, except where a decision is quoted:
 - It reports the number of records loaded per collection. A collection whose directory holds item folders but loads zero records is `empty_collection` (error).
 - Whenever `storygrapher` invokes an external `ingitdb` binary, it first checks the binary's version against a declared minimum and fails with `ingitdb_version_too_old`. `storygrapher version` reports the inGitDB version it reads records with, however that version is supplied.
 - It compares the story's collection definitions with the profile. A profile foreign key or column that has been removed or weakened is `profile_weakened` (warning). A story can opt out per field in `storygrapher.yaml` at the story root, as `profile_opt_outs: [{collection, field, reason}]`; `reason` is required. An opted-out field is not reported.
-- **ID scope. Decided (founder, 2026-09-23, decision 5),** "Type the clashing ones": IDs unique per collection; bare `[[id]]` must be unique across the story; clashing IDs must be typed (`[[questions/protagonist]]`); validator lists clashes; no forced renames.
+- **ID scope. Decided (founder, 2026-09-23, decision 5),** "Type the clashing ones (Recommended)": "IDs stay unique per collection as today. A bare [[id]] must be unique across the story; for the 7 clashing IDs you write the collection too, e.g. [[questions/protagonist]]. The validator lists clashes. No renames forced."
 
   **Decided (founder, 2026-09-23, decision 10),** "Yes: unique across the tree": "No two things anywhere under entities/ (at any depth) share a folder name, so [[kelleher-office]] always finds one place even after moving folders. Clashes with other collections stay allowed and use typed links. No renames needed today."
 
@@ -330,6 +332,7 @@ The profile is the set of collection definitions that StoryGrapher ships in `tem
 Notation:
 
 - **Type** is the inGitDB column type written in `definition.yaml` (`string`, `int`, `bool`, `date`, `any`). For an `any` column, the **Shape** column says what `storygrapher validate` checks itself. A value of the wrong type or shape is `type_mismatch` (error).
+- **One code per problem.** When a more specific code covers a missing or invalid value, only that code is reported: `missing_truth` and `invalid_truth` for `truth`, `invalid_question_state` for `state`, `invalid_status` or `legacy_status` for `status`, `invalid_stance` for a stance. `missing_required_field` and `type_mismatch` are not reported in addition.
 - **Target** is the collection a reference must resolve to. "Entity tree" means any record under `entities/` at any depth (see [References in the entity tree](#references-in-the-entity-tree)). "Any" means a polymorphic reference: a bare ID unique across the story, or a typed `collection/id`, `entities/id` or `beats/id`.
 - `status` in every table uses the M3 vocabulary. `superseded_by` resolves to a record in the same collection. `provisional` is a list of field names in the same record.
 - A **World time** value is a `when` string ([S-1](#s-1-partial-and-relative-world-time)). An **Event bound** is an event ID. A **Relative time** list holds event IDs or `{event, gap}` objects.
@@ -506,7 +509,7 @@ Each finding names the record, the field and the migration step.
 
 - It applies every mechanical step in [Migration](#migration) to the working tree, so the result is reviewed as an ordinary Git diff. It never commits.
 - It lists every author-judgement item it cannot decide (record, field and question), and never guesses one. Examples: a fact with no `truth` (to classify as `true`, `false`, `undecided`, `ambiguous`, or a claim by someone, per decision 12), a `disputed` status, a flashback with no `narrated_during`.
-- It rewrites each profile collection's `.collection/definition.yaml` to the [v0.2 profile](#the-v02-profile). Legacy columns are removed, v0.2 columns are added with the profile's type, required flag and target, and columns the story added are kept unchanged. A profile foreign key that the story had removed or weakened is not restored: that choice is an author item (restore it or opt out).
+- It rewrites each profile collection's `.collection/definition.yaml` to the [v0.2 profile](#the-v02-profile). Legacy columns are removed, v0.2 columns are added with the profile's type, required flag and target, and columns the story added are kept unchanged. The reserved legacy columns are removed from every other definition too, including story-declared collections such as `artifacts/food`. A profile foreign key that the story had removed or weakened is not restored: that choice is an author item (restore it or opt out).
 - An author item leaves its v0.1 value in place. `storygrapher validate` and a second `migrate` run keep reporting it until the author answers it.
 - `--dry-run` reports the same changes and items and writes nothing. A second run on migrated output changes nothing.
 - It exits non-zero while author-judgement items remain. After the author resolves them, `storygrapher validate` reports no `legacy_*` finding.
@@ -753,7 +756,7 @@ beats:
     reveals: [sister-enrolled]
 ```
 
-The reader now receives `sister-enrolled` at this beat and at no earlier one, with a derived `knows` stance because its `truth` is `true`. A missing `from_event_id` is not recorded (M2), so the fact is not treated as true from the start of the story, and `knows_before_fact` cannot fire until the author adds an enrolment event. The "earlier hints" stay unrecorded until the author decides them (story report J4). The two protagonist stances do not conflict: `unaware` ends where `knows` starts, at `sister-reveal`.
+The reader now receives `sister-enrolled` at this beat and at no earlier one, with a derived `knows` stance because its `truth` is `true`. Without a `from_event_id` the window is open, as in v0.1, so `knows_before_fact` cannot fire until the author adds an enrolment event. When the enrolment starts to hold stays an author item (see the comment above). The "earlier hints" stay unrecorded until the author decides them (story report J4). The two protagonist stances do not conflict: `unaware` ends where `knows` starts, at `sister-reveal`.
 
 ### 5. The age fact (`facts/protagonist-age`)
 
@@ -816,14 +819,14 @@ Existing facts get **no default `truth`**. Mechanical steps are deterministic re
 | Change | Mechanical | Author judgement |
 | --- | --- | --- |
 | Layout | A story in the `data/$records` layout is moved to the item-folder layout before any other step. | — |
-| Definitions | Each profile collection's `.collection/definition.yaml` is rewritten to the [v0.2 profile](#the-v02-profile): legacy columns removed, v0.2 columns added, story-added columns kept. | Each profile foreign key or column the story removed or weakened: restore it, or opt out in `storygrapher.yaml` with a reason (M5). |
+| Definitions | Each profile collection's `.collection/definition.yaml` is rewritten to the [v0.2 profile](#the-v02-profile): legacy columns removed, v0.2 columns added, story-added columns kept. Reserved legacy columns are also removed from every story-declared definition, such as `artifacts/food`'s `revealed_in_chapter_id`. | Each profile foreign key or column the story removed or weakened: restore it, or opt out in `storygrapher.yaml` with a reason (M5). |
 | M1: chapters | Chapter `number` values become `outline.yaml`, in number order. Each "Proposed order · Presentation · Point of view · Location · Event" line becomes a beat entry, ordered by its number, and is removed from the prose. The beat ID is the heading's slug, and the heading gains `{#id}`. | Beats whose proposed numbers tie (both beats of `03-first-meals` say "Proposed order: 1", story report J9): a position or `placement: undecided`. Until answered, they keep heading order. `narrated_during` anchors for flashbacks. Shorter beat IDs and chapter ID renames. |
 | M1: events | Event `chapter_id`, `order` and `scene_id` are removed (decision 18). Before that, an event whose `chapter_id` chapter has no beat depicting it gets a new beat there, so the placement is kept: the beat ID is the event ID, the heading is the event's `title`, and the beat is placed after the chapter's existing beats, by `order`. An event `frame` moves to the beat in its `chapter_id` chapter that depicts it. | An event `frame` when several beats in that chapter depict the event. An event that is itself a presentation: `past-food-vomiting` (`action: remembers`, `frame: flashback`) is depicted by a flashback beat in `02-first-ticket`, so the event can become the earlier vomiting itself (its time is "undecided" in the record), with `narrated_during` on the beat. Relative time for events that only had a presentation position (`director-records-first-refusal`). |
 | M1: scenes | Each scene becomes a beat in its `chapter_id`'s chapter, with the scene ID as beat ID, placed by the scene's `order`. `event_id` becomes `depicts`, `pov_id` becomes `pov`, `location_id` becomes `location`, `frame` stays and `entity_ids` becomes `uses`. The scene `title` becomes the beat heading and its `content` the prose under it. The scene's `status` is dropped: beats have none. | A scene with no `chapter_id`, or with status `rejected` or `deprecated`: convert it or delete it. |
 | M2: knowledge | Each `knowledge` record becomes one `held_by` entry on its `fact_id`: `who` from `knower_id`, `stance: knows`, `from` from `acquired_in_event_id`, and its `status` and `source` (decision 20). A `revealed_in_scene_id` adds the fact to the `reveals` of the beat made from that scene. | A knowledge record with non-empty `content`, which `held_by` has no place for. |
 | M2: reveals | `revealed_in_scene_id` on any record, as above. | Each `revealed_in_chapter_id`: which beat in that chapter reveals the record. `migrate` never assigns one itself, and a beat with `placement: undecided` cannot be the answer, because its `reveals` never count. Famine's Castle: `cheesecake`, `mashed-potato` and `sugar-cube` in `01-arrival` (record 1), and `fish-pie` in `03-first-meals`, whose beats are still unplaced. |
 | M2: facts | — | Every fact is classified (decision 12): an in-world proposition (set `truth`); a claim by someone in the world, which becomes a stance on a separate proposition (`no-force-claim`, `public-purpose`, `director-claimed-distinction`); or story metadata that is not an in-world proposition (`working-title`, `period`), which moves to a story-level record (story report J6). A v0.1 fact with `predicate: knows` (the Ashes sample's `alice-knows-secret`) becomes a stance on the proposition it names. Stances for the prose asymmetries. |
-| M3 | `planned` and `candidate` become `proposed` (decision 7). Question `status: open` becomes `state: open` plus `status: accepted`. Diagnostic `status: open`/`resolved` becomes `state`. `name_status: proposed` becomes `provisional: [name]`. `deprecated` with a `superseded_by` value becomes `superseded` (decision 16). The boilerplate "Candidate progression, not settled canon." strings are removed. | `disputed` becomes `truth: ambiguous` or `truth: undecided`; decision 7 moves it to truth, and the value is the author's choice per fact. `deprecated` without `superseded_by`: `rejected` or `superseded` (decision 16). A record with no `status` in a collection where v0.2 requires it (for example `entities/parents`). The in-world states `alive`, `dead` and `intact`: the lifespan comes from the S-2 step, and the authorial status is the author's (for the Ashes sample, `canonical`, like its events). The story README's redefinition of `accepted`, removed once the author agrees with the M3 definition. |
+| M3 | `planned` and `candidate` become `proposed` (decision 7). Question `status: open` becomes `state: open` plus `status: accepted`. Diagnostic `status: open`/`resolved` becomes `state`. `name_status: proposed` becomes `provisional: [name]`. `deprecated` with a `superseded_by` value becomes `superseded` (decision 16). The boilerplate "Candidate progression, not settled canon." strings are removed. | `disputed` becomes `truth: ambiguous` or `truth: undecided`; decision 7 moves it to truth, and the value is the author's choice per fact. `deprecated` without `superseded_by`: `rejected` or `superseded` (decision 16). A record with no `status` in a collection where v0.2 requires it (for example the Ashes entities `london`, `paris`, `secret42` and `resistance`). The in-world states `alive`, `dead` and `intact`: the lifespan comes from the S-2 step, and the authorial status is the author's (for the Ashes sample, `canonical`, like its events). The story README's redefinition of `accepted`, removed once the author agrees with the M3 definition. |
 | M4 | Generated blocks stay (decision 8). "Linked …: `x`" lines become `[[x]]` (typed when `x` clashes). | `EDITORIAL_REFS` entries become front-matter references or prose mentions, and the generator reads those instead of its table. Prose restatements of structured facts are replaced by links (record 5). |
 | M5 | Bare references to clashing IDs in inline links and polymorphic fields become typed. Famine's Castle has 7 clashes today. | Whether to rename any clashing ID. |
 | Entity folders | — | Which story collections are categories, and each record's owner. For Famine's Castle: the foods go under `food-economy` (decision 21), the pupil file under `protagonist` (spec author's proposal), `sugar-cube` waits for J3, and `alumni-gallery` stays top-level unless the author picks an owner. The move itself, the sub-collection definition and the rewrite of `foreign_key` values to `entities` are part of the Famine's Castle migration change: `migrate` cannot know which collections are categories. |
@@ -835,7 +838,8 @@ Existing facts get **no default `truth`**. Mechanical steps are deterministic re
 
 - The five chapters get `outline.yaml` and lose `number`. The scene `secret-revelation` becomes beat `secret-revelation` in `chapter-12`, depicting `secret-revealed` with `pov: alice`. Every other event gets a beat in its chapter, and `ledger-hidden`'s beat in `chapter-07` gets `frame: flashback`.
 - `secret-revealed` loses `chapter_id`, `order`, `physical` and `scene_id`, and keeps `plotline_ids: [hidden-truth]`. Every event's `world_at` becomes `when`.
-- `bob-death` (canonical `dies`) becomes `exists: {until: bob-death}` on `bob`. The statuses `alive`, `dead` and `intact` are replaced by `canonical`, as the answer for this sample.
+- `bob-death` (canonical `dies`) becomes `exists: {until: bob-death}` on `bob`. As the answers for this sample: the statuses `alive`, `dead` and `intact` are replaced by `canonical`, and `london`, `paris`, `secret42` and `resistance`, which have no status, get `status: canonical`.
+- The facts `alice-london` and `alice-paris` get `truth: true`, as the answer for this sample.
 - `alice-learns-secret` becomes `{who: alice, stance: knows, from: secret-revealed, status: canonical, source: chapter-12}`, and beat `secret-revelation` reveals the fact. The fact `alice-knows-secret` itself is rewritten, as the answer for this sample, to state the secret: it keeps its ID, gets `subject_id: secret42` and `truth: true`, and its predicate and value are chosen when the sample is migrated.
 - `plotlines/hidden-truth`'s `revealed_in_chapter_id: chapter-12` becomes `reveals` on beat `secret-revelation`, as the answer for this sample.
 
@@ -1009,7 +1013,7 @@ Given `hold-the-line-button` with `exists: {from: button-ritual-created}` and `b
 
 ### AC: beat-lifespans
 
-Given a beat with `uses: [hold-the-line-button]` and `depicts: [older-boy-passes-sugar-cube]`, with `button-ritual-created` accepted, then `outside_lifespan` (error) is reported on the beat. Given a beat whose `pov` has `exists: {until: D}` with D canonical, and that depicts an event provably after D, then it is reported, including when the beat is a `flashback`. Given the same beat with `frame: dream`, then it is not reported. A beat with no `depicts` is not checked.
+Given a beat with `uses: [entities/hold-the-line-button]` (typed, because `uses` is polymorphic and the ID clashes with `plotlines/hold-the-line-button`) and `depicts: [older-boy-passes-sugar-cube]`, with `button-ritual-created` accepted, then `outside_lifespan` (error) is reported on the beat. Given a beat whose `pov` has `exists: {until: D}` with D canonical, and that depicts an event provably after D, then it is reported, including when the beat is a `flashback`. Given the same beat with `frame: dream`, then it is not reported. A beat with no `depicts` is not checked.
 
 ### AC: frames-and-lifespans
 
@@ -1033,7 +1037,7 @@ Given a story whose events definition declares `order` and `chapter_id` as ordin
 
 ### AC: one-shot-migration
 
-Given a copy of Famine's Castle at `870776b`, when `storygrapher migrate --dry-run` runs, then nothing is written, and it reports the mechanical changes and the author-judgement items. When `storygrapher migrate` runs, then every mechanical step is applied, including the rewrite of each profile collection's `.collection/definition.yaml` to the v0.2 profile, and every remaining item is listed with its record, field and question. The items include each fact without `truth`, each `revealed_in_chapter_id` (never assigned to a beat by `migrate`), each profile foreign key the story weakened, the J3 sugar-cube identity, and `past-food-vomiting`. `migrate` exits non-zero. Each item's v0.1 value is still in place, so `storygrapher validate` still reports it. A `deprecated` record with a `superseded_by` value becomes `superseded`; one without it is listed for the author to choose `rejected` or `superseded`. A second run changes no file. After the listed items are answered, `storygrapher validate` reports no `legacy_field`, `legacy_collection`, `legacy_status` or `missing_required_field` finding.
+Given a copy of Famine's Castle at `870776b`, when `storygrapher migrate --dry-run` runs, then nothing is written, and it reports the mechanical changes and the author-judgement items. When `storygrapher migrate` runs, then every mechanical step is applied, including the rewrite of each profile collection's `.collection/definition.yaml` to the v0.2 profile, and every remaining item is listed with its record, field and question. The items include each fact without `truth`, each `revealed_in_chapter_id` (never assigned to a beat by `migrate`), each profile foreign key the story weakened, the J3 sugar-cube identity, and `past-food-vomiting`. `migrate` exits non-zero. Each item's v0.1 value is still in place, so `storygrapher validate` still reports it. A `deprecated` record with a `superseded_by` value becomes `superseded`; one without it is listed for the author to choose `rejected` or `superseded`. A second run changes no file. After the listed items are answered, `storygrapher validate` reports no `legacy_field`, `legacy_collection`, `legacy_status`, `missing_truth`, `invalid_question_state` or `missing_required_field` finding. A fact that is still missing `truth` is reported once, as `missing_truth`.
 
 ### AC: v01-layout-rejected
 
@@ -1045,7 +1049,7 @@ Given the migrated Ashes sample, when `storygrapher context secret42 --at-chapte
 
 ### AC: famines-castle-after-forms
 
-Given a fixture made of the six after-forms in [Before and after](#before-and-after-six-famines-castle-records), together with the records they reference in v0.2 form, the v0.2 profile definitions (plus `artifacts.food`), an `outline.yaml`, and a `{#id}` heading for each declared beat, when validation runs, then there are no errors. The only findings are `undecided_truth` for `no-physical-forcing`, `id_collision` entries, and `event_not_depicted` for referenced events whose depicting chapters are not in the fixture (such as `button-ritual-created`).
+Given a fixture made of the six after-forms in [Before and after](#before-and-after-six-famines-castle-records), together with the records they reference in v0.2 form, the v0.2 profile definitions, the `artifacts.food` definition as `migrate` rewrites it (without `revealed_in_chapter_id`), an `outline.yaml`, and a `{#id}` heading for each declared beat, when validation runs, then there are no errors. The only findings are `undecided_truth` for `no-physical-forcing`, `id_collision` entries, and `event_not_depicted` for referenced events whose depicting chapters are not in the fixture (such as `button-ritual-created`).
 
 ## Open Questions
 
@@ -1053,7 +1057,7 @@ The founder decided twenty-one questions on 2026-09-23; they are listed in the [
 
 ### Spec-author proposals awaiting review
 
-None of these is a founder decision. Each can be accepted, changed or replaced.
+None of these is a founder decision. Each can be accepted, changed or replaced. The Go implementation target is not listed: it is a founder instruction.
 
 **Blocks the loader and the schema checks of `storygrapher validate`:**
 
@@ -1063,31 +1067,34 @@ None of these is a founder decision. Each can be accepted, changed or replaced.
 4. **Reserved legacy names and the reader boundary**: legacy names stay errors even when a story declares them; only `migrate` reads the v0.1 layout.
 5. **Diagnostic codes and severities** not set by a decision ([Diagnostics](#diagnostics-introduced-or-changed-by-v02)): `invalid_truth`, `invalid_stance`, `invalid_superseded_by`, `reserved_id`, `knows_before_fact`, `outline_mismatch`, `beat_heading_mismatch`, `flashback_without_anchor`, `flashback_depicts_later_event`, `undeclared_subcollection`, `unterminated_generated_block`, `undecided_truth`, `legacy_status` hints, and the redefined `world_time_reversal`.
 6. **Two story-root files**: `outline.yaml` for chapter order and `storygrapher.yaml` for profile opt-outs.
+7. **The finding shape and exit codes** ([Findings and exit codes](#findings-and-exit-codes)): `code`, `severity`, typed record reference, field, evidence and `candidates`; exit 0, 1 and 2; and one code per problem.
+8. **Candidate matching** for `not_found` and `ambiguous`: ID, name or alias, case-insensitive, in whole or by word.
+9. **`id_collision` as `info`**, so a clash between collections is listed but never fails validation by itself.
 
 **Blocks `storygrapher migrate`:**
 
-7. **A general `migrate` command.** Decision 11 names "a one-shot migration of Famine's Castle"; a command usable on any v0.1 story is the spec author's proposal, following the coordinator's brief.
-8. **The mechanical and author-judgement split** in [Migration](#migration): beat IDs from heading slugs, a beat created for each event whose chapter has none, scenes to beats, knowledge to `held_by`, canonical-only conversion of verb events, and every item listed for the author.
-9. **Category moves are part of the Famine's Castle change, not `migrate`**, with the pupil file under `protagonist` and `alumni-gallery` left top-level.
+10. **A general `migrate` command.** Decision 11 names "a one-shot migration of Famine's Castle"; a command usable on any v0.1 story is the spec author's proposal, following the coordinator's brief.
+11. **The mechanical and author-judgement split** in [Migration](#migration): beat IDs from heading slugs, a beat created for each event whose chapter has none, scenes to beats, knowledge to `held_by`, canonical-only conversion of verb events, and every item listed for the author.
+12. **Category moves are part of the Famine's Castle change, not `migrate`**, with the pupil file under `protagonist` and `alumni-gallery` left top-level.
 
 **Blocks the story rules:**
 
-10. **Lifespan bound status** ([S-2](#s-2-lifespans-replace-verb-rules-and-physical)): firm bounds (`accepted`, `canonical`) give errors and tentative bounds (`idea`, `proposed`) give warnings. v0.1 read only canonical deaths and destructions.
-11. **The beat rule checks `pov` and `uses`.** The review's "a beat whose depicted time falls outside the entity's lifespan" names no entity.
-12. **The derived reader stance** ([M2](#m2-one-assertion-primitive-with-in-world-truth-and-holder-stances)): `knows` on true facts, `believes` otherwise; hand-written reader stances win inside their window; derived stances are never reported.
-13. **`knows_before_fact`, and a missing fact bound is "not recorded"**, so that a fact with no `from_event_id` is not treated as true from the start.
-14. **A `held_by` entry's effective status** is its own or the fact's (decision 20), and entries that are `rejected` or `superseded` are ignored.
-15. **The stance meanings table**, and deriving mistaken beliefs and rumours instead of storing them.
-16. **Time details**: `~` never makes a comparison definite; `gap` is exact at its precision; lifespan windows include both bounds while fact and stance windows exclude `until`; a beat's depicted time is the span of its events; beats compare only when every event does; the `world_time_reversal` sequence skips unplaced and non-ordinary beats and crosses chapters.
-17. **Frames**: the event rule is suppressed only when every depicting beat is non-factual; rejected and superseded events are ignored.
-18. **Unplaced beats**: an event depicted only by unplaced beats has no "first shown in" and no `event_not_depicted` warning.
-19. **`location` on both layers**: the event's world location and the beat's setting on the page.
+13. **Lifespan bound status** ([S-2](#s-2-lifespans-replace-verb-rules-and-physical)): firm bounds (`accepted`, `canonical`) give errors and tentative bounds (`idea`, `proposed`) give warnings. v0.1 read only canonical deaths and destructions.
+14. **The beat rule checks `pov` and `uses`.** The review's "a beat whose depicted time falls outside the entity's lifespan" names no entity.
+15. **The derived reader stance** ([M2](#m2-one-assertion-primitive-with-in-world-truth-and-holder-stances)): `knows` on true facts, `believes` otherwise; hand-written reader stances win inside their window; derived stances are never reported.
+16. **`knows_before_fact`**, which fires only when the fact records a `from_event_id`; a missing bound keeps v0.1's open-window meaning.
+17. **A `held_by` entry's effective status** is its own or the fact's (decision 20), and entries that are `rejected` or `superseded` are ignored.
+18. **The stance meanings table**, and deriving mistaken beliefs and rumours instead of storing them.
+19. **Time details**: `~` never makes a comparison definite; `gap` is exact at its precision; lifespan windows include both bounds while fact and stance windows exclude `until`; a beat's depicted time is the span of its events; beats compare only when every event does; the `world_time_reversal` sequence skips unplaced and non-ordinary beats and crosses chapters.
+20. **Frames**: the event rule is suppressed only when every depicting beat is non-factual; rejected and superseded events are ignored.
+21. **Unplaced beats**: an event depicted only by unplaced beats has no "first shown in" and no `event_not_depicted` warning.
+22. **`location` on both layers**: the event's world location and the beat's setting on the page.
 
 **Blocks nothing; wording and defaults:**
 
-20. **The one-sentence status definitions**, and reading "points to its replacement" (decision 16) as "carries `superseded_by`".
-21. **The two v0.1 read commands on v0.2 data** ([Existing commands](#existing-commands-in-v02)), including the new `ended` state of `knowledge`.
-22. **`unknown_fact_value` is retired without a successor**, so an entity named in a fact's `value` is no longer checked. The alternative is an optional `object_id` column on facts.
+23. **The one-sentence status definitions**, and reading "points to its replacement" (decision 16) as "carries `superseded_by`".
+24. **The two v0.1 read commands on v0.2 data** ([Existing commands](#existing-commands-in-v02)), including the new `ended` state of `knowledge`.
+25. **`unknown_fact_value` is retired without a successor**, so an entity named in a fact's `value` is no longer checked. The alternative is an optional `object_id` column on facts.
 
 ### Divergences from the review
 

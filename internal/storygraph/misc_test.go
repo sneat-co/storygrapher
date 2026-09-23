@@ -208,6 +208,10 @@ func TestIsISODate(t *testing.T) {
 	cases := map[string]bool{
 		"2018-04-01": true, "2018-13-01": false, "2018-04-32": false,
 		"not-a-date": false, "2018/04/01": false, "": false,
+		// Review finding SERIOUS #5: a day that doesn't exist in its month
+		// must be rejected, not just range-checked against 1-31.
+		"2018-02-30": false, "2018-02-28": true, "2020-02-29": true, "2019-02-29": false,
+		"2018-04-31": false, "2018-06-31": false,
 	}
 	for in, want := range cases {
 		if got := isISODate(in); got != want {

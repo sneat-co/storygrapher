@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // eventStatuses and factStatuses are the accepted authorial status vocabulary.
@@ -377,24 +378,15 @@ func HasBlockingErrors(issues []*Diagnostic) bool {
 	return false
 }
 
+// isISODate reports whether s is a real calendar date in "YYYY-MM-DD" form.
+// Review finding SERIOUS #5: the previous manual digit/range check accepted
+// impossible dates like "2018-02-30" (any day 1-31 passed regardless of the
+// month) because it never checked a day against its actual month length.
+// time.Parse with Go's reference layout rejects those the same way Python's
+// datetime.date parsing does.
 func isISODate(s string) bool {
-	if len(s) != 10 || s[4] != '-' || s[7] != '-' {
-		return false
-	}
-	for i, c := range s {
-		if i == 4 || i == 7 {
-			continue
-		}
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	month := (int(s[5]-'0') * 10) + int(s[6]-'0')
-	day := (int(s[8]-'0') * 10) + int(s[9]-'0')
-	if month < 1 || month > 12 || day < 1 || day > 31 {
-		return false
-	}
-	return true
+	_, err := time.Parse("2006-01-02", s)
+	return err == nil
 }
 
 // hasCandidateEntries reports whether collection's records directory

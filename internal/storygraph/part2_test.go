@@ -82,11 +82,18 @@ func TestEmptyCollectionDiagnosticAndStats(t *testing.T) {
 	project := filepath.Join(root, "story")
 	copyDir(t, samplePath, project)
 
-	// Break the events collection's name template so nothing matches, while
-	// leaving real .yaml files sitting in its records directory.
+	// Give the events collection an exclude_regex that (mis)matches every
+	// real record file, while leaving those .yaml files themselves sitting
+	// untouched in its records directory: real candidate files that match
+	// the name pattern, but load zero records because they were all
+	// excluded — the scenario empty_collection exists to surface (review
+	// finding SERIOUS #2 kept the diagnostic honest about not flagging a
+	// collection's own README.md, but a misconfigured exclude_regex that
+	// swallows every real record is still exactly what it should catch).
 	definition := filepath.Join(project, "data", "events", ".collection", "definition.yaml")
 	content := readFile(t, definition)
-	writeFile(t, definition, strings.Replace(content, "name: '{key}.yaml'", "name: '{key}.does-not-match'", 1))
+	writeFile(t, definition, strings.Replace(content, "record_file:\n  name: '{key}.yaml'",
+		"record_file:\n  name: '{key}.yaml'\n  exclude_regex: '.*'", 1))
 
 	g, err := Load(project)
 	if err != nil {
@@ -132,6 +139,35 @@ func TestEmptyCollectionNotReportedWhenDirectoryIsGenuinelyEmpty(t *testing.T) {
 	for _, i := range issues {
 		if i.Code == "empty_collection" {
 			t.Fatalf("did not expect empty_collection for a genuinely empty directory: %+v", i)
+		}
+	}
+}
+
+// Review finding SERIOUS #2's exact repro: `ingitdb materialize` writes a
+// README.md directly into a collection's records directory (documentation,
+// not a record) — that alone must not trip empty_collection.
+func TestEmptyCollectionNotReportedForCollectionsOwnReadme(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+
+	recordsDir := filepath.Join(project, "data", "diagnostics", "$records")
+	writeFile(t, filepath.Join(recordsDir, "README.md"), "# Diagnostics\n\nThis collection has no records yet.\n")
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Collections["diagnostics"]) != 0 {
+		t.Fatalf("expected zero diagnostics to load, got %d", len(g.Collections["diagnostics"]))
+	}
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range issues {
+		if i.Code == "empty_collection" && i.getString("collection") == "diagnostics" {
+			t.Fatalf("did not expect empty_collection for a collection whose only file is its own README.md: %+v", i)
 		}
 	}
 }

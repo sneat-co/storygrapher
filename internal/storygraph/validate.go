@@ -2,7 +2,6 @@ package storygraph
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -295,10 +294,14 @@ func Validate(g *Graph) ([]*Diagnostic, error) {
 		if len(g.collection(collection)) > 0 {
 			continue
 		}
-		dir := g.CollectionDirs[collection]
-		if !hasCandidateEntries(dir) {
+		has, err := hasCandidateEntries(g, collection)
+		if err != nil {
+			return nil, err
+		}
+		if !has {
 			continue
 		}
+		dir := g.CollectionDirs[collection]
 		issue := newDiagnostic("empty_collection", "error", "", "", "",
 			fmt.Sprintf("%s has candidate record files in %s but loaded zero records", collection, dir))
 		issue.set("collection", collection)
@@ -394,24 +397,53 @@ func isISODate(s string) bool {
 	return true
 }
 
-func hasCandidateEntries(dir string) bool {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false
+// hasCandidateEntries reports whether collection's records directory
+// contains any file that could plausibly be a record under its own
+// record_file.name pattern (review finding SERIOUS #2). It reuses
+// globRecords (graph.go) — the same glob the loader (Load) expands the
+// pattern with — instead of the previous "any non-hidden file or directory"
+// heuristic, which false-positived on the collection's own README.md (e.g.
+// the one `ingitdb materialize` writes directly into the records
+// directory) and on non-record media files/folders sitting alongside
+// records but never matching the pattern's shape at all.
+//
+// It deliberately does not also require the full record_file.name ->
+// regexp match Load() does, nor honour exclude_regex: those can cause a
+// file that superficially looks like a record (right pattern shape, right
+// extension) to be silently skipped during loading (e.g. a misconfigured
+// exclude_regex that matches everything) — that is exactly the case this
+// diagnostic exists to surface, so a laxer, glob-only match is used here on
+// purpose.
+func hasCandidateEntries(g *Graph, collection string) (bool, error) {
+	definition := g.Definitions[collection]
+	dir := g.CollectionDirs[collection]
+	nameTemplate := definition.RecordFile.Name
+	if nameTemplate == "" {
+		nameTemplate = "{key}.yaml"
 	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if strings.HasPrefix(name, ".") {
+	pattern := globPattern(nameTemplate)
+	matches, err := globRecords(dir, pattern)
+	if err != nil {
+		return false, err
+	}
+	for _, path := range matches {
+		ext := filepath.Ext(path)
+		if ext != ".yaml" && ext != ".md" {
+			continue // not a record file extension: a non-matching media file
+		}
+		// The collection's own top-level README.md (e.g. what `ingitdb
+		// materialize` writes) is documentation, not a candidate record,
+		// even though a single-segment "{key}.md" pattern would otherwise
+		// glob-match it. Per-record README.md files nested under an item
+		// folder ("{key}/README.md" layouts) are unaffected — this only
+		// excludes the file sitting directly in the records directory
+		// itself, not one one level down.
+		if filepath.Dir(path) == dir && filepath.Base(path) == "README.md" {
 			continue
 		}
-		if entry.IsDir() {
-			return true
-		}
-		if ext := filepath.Ext(name); ext == ".yaml" || ext == ".md" {
-			return true
-		}
+		return true, nil
 	}
-	return false
+	return false, nil
 }
 
 // Stats is the new `storygrapher stats` command (Part 2 issue 4): a record

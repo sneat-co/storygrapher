@@ -88,19 +88,72 @@ exposes a "raw front matter" mode.
 
 ## Testability
 
-The loader is a pure core with exactly one filesystem entry point:
-`Load(project string)` calls `os.DirFS(project)` once and hands the
-resulting `fs.FS` to `loadFS`, which — like every other read in this
-package (`record.go`'s `readRecord`, `graph.go`'s `globRecords`) — touches
-only `fs.FS` (`fs.ReadFile`/`fs.ReadDir`) and the `path` package (never
-`path/filepath`, which is OS-separator-aware and would misbehave against a
-non-OS `fs.FS`). This means the loader's parsing/matching/error-reporting
-logic is exercised directly against an in-memory `fstest.MapFS` in tests
+**Pure core, thin shell (`internal/storygraph`).** The loader is a pure
+core with exactly one filesystem entry point: `Load(project string)` calls
+`os.DirFS(project)` once and hands the resulting `fs.FS` to `loadFS`, which
+— like every other read in this package (`record.go`'s `readRecord`,
+`graph.go`'s `globRecords`) — touches only `fs.FS` (`fs.ReadFile`/
+`fs.ReadDir`) and the `path` package (never `path/filepath`, which is
+OS-separator-aware and would misbehave against a non-OS `fs.FS`). This
+means the loader's parsing/matching/error-reporting logic is exercised
+directly against an in-memory `fstest.MapFS` in tests
 (`internal/storygraph/loader_test.go`), with no real files on disk, while
 production passes a real directory via `os.DirFS` unchanged. `validate()`'s
 empty_collection diagnostic, which needs to look at a collection's records
 directory again after `Load` has already run, reuses the same `fs.FS` via
-`Graph.FS` rather than reopening the project from a path.
+`Graph.FS` rather than reopening the project from a path. The same
+embedded-filesystem split applies to the starter-template comparison in
+`profile.go`: `templateDefinitions()` is a one-line wrapper around a pure
+`templateDefinitionsFS(fsys fs.FS)` core, tested against a synthetic
+`fstest.MapFS` instead of the real, always-valid, compiled-in
+`storygrapher.TemplateFS` embed. `validate`/`context`/`explain`/
+`knowledge`/`refs`/`stats` are themselves pure functions from a loaded
+`*Graph` (plus options) to result values or a typed error — no `os.*`,
+`time.Now`, or package-level mutable state anywhere in the core.
+
+**The CLI is a function (`internal/cli`).** `Execute(args []string, stdout,
+stderr io.Writer) int` builds a fresh cobra command tree per call (no
+package-level cobra state leaking between tests) and maps every error to
+the same exit-code table `storygrapher/cli.py`'s `main()` used. Following
+the founder-named reference implementation
+(`/home/ai/projects/specscore/specscore-cli`) rather than inventing a
+second scheme, `cmd/storygrapher/main.go` is the one-line
+`func main() { run(os.Args, cli.Run, cli.Fatal) }`, with `run` itself
+tested in `cmd/storygrapher/main_test.go` — there is no untested-by-design
+"main shim" exception. `cli.Run(args []string) error` strips `argv[0]` and
+delegates to `Execute`; `cli.Fatal(err error)` maps a typed exit code to
+`os.Exit` through a package-var indirection (`osExit`) so tests can swap it
+out instead of ending the test process.
+
+**No unreachable branches: errors as values, or injected as values.**
+Every `if err != nil` in this codebase is either (a) reachable through a
+real input the tests construct (a temp project with a malformed
+`definition.yaml`, an unknown ID, a writer that always fails), or (b) was
+found to be structurally unreachable against any real invocation and then
+either designed out entirely (`explain.go`'s dead
+`if derived == nil` check removed once `stringValues` was shown to always
+return a non-nil slice; `jsonutil.go`'s `MarshalPretty` rewritten to encode
+directly instead of re-parsing its own already-valid output) or kept as a
+real defensive check and exercised via dependency injection instead of
+being left untested: `diagnostics.go`'s `marshalKeyCompact` discards an
+encode error a Go string can never trigger; `profile.go`'s
+`templateDefinitionsFunc` and `internal/cli/root.go`'s
+`marshalPretty`/`marshalCompact`/`validateGraph` package vars let a test
+force the one error path a real embed/real loaded `*Graph` can never
+produce; `graph.go`'s duplicate-ID guard (unreachable via any well-behaved
+`fs.FS`, since a fixed record-file name template makes filename→key
+extraction injective) is tested against a deliberately misbehaving
+`fs.FS` wrapper instead of being removed, since it is cheap, real, and
+worth keeping.
+
+**The 100% coverage gate.** `scripts/coverage-gate.sh` (copied from
+specscore-cli, the founder-named reference for a Go CLI held to this bar)
+runs `go test ./... -count=1 -coverprofile=... -covermode=atomic` over the
+whole module and fails unless `go tool cover -func`'s total is 100.0%. It
+is the single source of truth for both CI (`.github/workflows/ci.yml`'s
+`coverage-gate` job, alongside the existing strongo/cicd reusable workflow)
+and the local pre-push hook (`.githooks/pre-push`, enabled via
+`git config core.hooksPath .githooks`).
 
 ## Observed Consequences
 

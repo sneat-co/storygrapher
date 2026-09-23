@@ -8,6 +8,7 @@ package storygraph
 // remaining issues plus 2/3's edge cases.
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,7 +62,7 @@ func TestReadRecordStripsGeneratedBlockOnLoad(t *testing.T) {
 	writeFile(t, path, "---\nkind: character\nname: Finn Doyle\n---\n"+
 		"A pupil whose loyalty becomes costly.\n\n"+
 		"<!-- storygrapher:references:start -->\n## References\n\n- x\n\n<!-- storygrapher:references:end -->\n")
-	record, err := readRecord(path)
+	record, err := readRecord(os.DirFS(dir), "close-friend.md")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,7 @@ package storygraph
 
 import (
 	"fmt"
-	"os"
+	"io/fs"
 	"regexp"
 	"strings"
 
@@ -34,25 +34,25 @@ func stripGeneratedBlocks(content string) (string, bool) {
 // readRecord parses one record file (YAML or Markdown-with-front-matter),
 // porting storygrapher/cli.py's read_record. The id is intentionally left
 // for the caller (load() derives it from the filename via the collection's
-// name template, not from the file's own stem).
-func readRecord(path string) (Record, error) {
-	raw, err := os.ReadFile(path)
+// name template, not from the file's own stem). path is fs.FS-relative.
+func readRecord(fsys fs.FS, path string) (Record, error) {
+	raw, err := fs.ReadFile(fsys, path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	text := string(raw)
 	var data map[string]any
 	if strings.HasSuffix(path, ".md") {
 		if !strings.HasPrefix(text, "---\n") {
-			return nil, fmt.Errorf("markdown record requires YAML front matter")
+			return nil, fmt.Errorf("%s: markdown record requires YAML front matter", path)
 		}
 		parts := strings.SplitN(text, "---", 3)
 		if len(parts) < 3 {
-			return nil, fmt.Errorf("markdown record requires YAML front matter")
+			return nil, fmt.Errorf("%s: markdown record requires YAML front matter", path)
 		}
 		header, body := parts[1], parts[2]
 		if err := yaml.Unmarshal([]byte(header), &data); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		if data == nil {
 			data = map[string]any{}
@@ -61,7 +61,7 @@ func readRecord(path string) (Record, error) {
 		data["content"] = content
 	} else {
 		if err := yaml.Unmarshal(raw, &data); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		if data == nil {
 			data = map[string]any{}

@@ -1,13 +1,16 @@
 // Package storygraph is the Go port of storygrapher/cli.py's core: loading
 // an inGitDB-shaped story project, validating it, and answering bounded
-// context/explain/knowledge/refs/stats queries. See load.go's doc comment
-// for the loader-reuse decision (custom port vs github.com/ingitdb/ingitdb-go).
+// context/explain/knowledge/refs/stats queries. See Load's doc comment for
+// the loader-reuse decision (custom port vs github.com/ingitdb/ingitdb-go)
+// and spec/decisions/0001-go-port-own-loader-not-ingitdb.md for the fuller
+// record.
 package storygraph
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -61,20 +64,19 @@ type Graph struct {
 	Definitions map[string]Definition
 	RecordPaths map[RecordPath]string
 	// CollectionDirs holds each declared collection's records directory,
-	// joined onto the project path, for the empty_collection diagnostic
-	// (Part 2 issue 4) and for stats(). It includes record_file.records_dir
-	// (e.g. the "$records" inGitDB convention) when the collection declares
-	// or defaults to one.
+	// fs.FS-relative (forward-slash, no leading "/"), for the
+	// empty_collection diagnostic (Part 2 issue 4) and for stats(). It
+	// includes record_file.records_dir (e.g. the "$records" inGitDB
+	// convention) when the collection declares or defaults to one.
 	CollectionDirs map[string]string
 	// CollectionBaseDirs holds each declared collection's own
-	// root-collections.yaml path, relative to the project root and
-	// PosixToSlash'd (e.g. "data/entities", or "artifacts/food") —
-	// deliberately *not* including record_file.records_dir. This is the
-	// "collection/id" path authors actually write in cross-references
-	// (review finding SERIOUS #3's refs mention-path fix): $records is an
-	// inGitDB storage-layout convention invisible to a record's public
-	// identity, e.g. famines-castle's artifacts.food collection is at
-	// "artifacts/food" and mentions read "artifacts/food/cheesecake", never
+	// root-collections.yaml path, fs.FS-relative — deliberately *not*
+	// including record_file.records_dir. This is the "collection/id" path
+	// authors actually write in cross-references (review finding SERIOUS
+	// #3's refs mention-path fix): $records is an inGitDB storage-layout
+	// convention invisible to a record's public identity, e.g.
+	// famines-castle's artifacts.food collection is at "artifacts/food" and
+	// mentions read "artifacts/food/cheesecake", never
 	// "artifacts/food/$records/cheesecake".
 	CollectionBaseDirs map[string]string
 	// HasDefinition reports, per declared collection, whether a
@@ -83,7 +85,15 @@ type Graph struct {
 	// being truthy (a collection can be declared in root-collections.yaml
 	// with no definition.yaml at all, e.g. a legacy repository).
 	HasDefinition map[string]bool
-	Project       string
+	// Project is a human-readable label for the loaded project (typically
+	// the --project flag's value), used only in error messages. It plays no
+	// part in path resolution: every stored path is already fs.FS-relative.
+	Project string
+	// FS is the filesystem Load read from. validate()'s empty_collection
+	// diagnostic (Part 2 issue 4 / review finding SERIOUS #2) needs to peek
+	// at a collection's records directory again, beyond what Load itself
+	// matched, so it reuses this rather than reopening the project.
+	FS fs.FS
 	// Order holds each collection's record ids in load order (the order
 	// sorted directory globbing produced them, mirroring Python dict
 	// insertion order from the original loader). A handful of validate()
@@ -111,25 +121,42 @@ func (g *Graph) ordered(name string) []Record {
 	return out
 }
 
-// Load ports storygrapher/cli.py's load(). Loader-reuse decision: this is a
-// direct Go port of the Python loader, not a wrapper around
-// github.com/ingitdb/ingitdb-go/ingitdb. That library's public surface (as of
-// the v0.7.0 module cached on this machine) is oriented around dalgo-backed
-// read/write access and does not expose a "walk root-collections.yaml, apply
-// a collection's name template, return maps" primitive that matches what
-// storygrapher needs; adopting it would mean depending on its dalgo storage
-// abstraction for a purely local, read-only, few-hundred-record use case, for
-// no behavioural gain over porting ~90 lines of well-understood Python. The
-// port keeps a few of ingitdb's own conventions as documented facts, not
-// re-implemented guesses: the default records_dir is "$records" (this is
-// inGitDB's own convention, visible in every $records directory in this
-// repository's examples/templates, not a "legacy" fallback — see Part 2
-// issue 8's KEEP instruction).
+// Load reads a StoryGrapher inGitDB project rooted at the given directory.
+// It is the one place in this package that touches the real filesystem
+// directly (os.DirFS) — everything else, including the rest of Load's own
+// logic (loadFS below), works through fs.FS, so it can be driven by an
+// in-memory fstest.MapFS in tests exactly as it is driven by a real
+// directory here.
 func Load(project string) (*Graph, error) {
-	rootsPath := filepath.Join(project, ".ingitdb", "root-collections.yaml")
-	rootsRaw, err := os.ReadFile(rootsPath)
+	return loadFS(os.DirFS(project), project)
+}
+
+// loadFS ports storygrapher/cli.py's load(). Loader-reuse decision: this is
+// a direct Go port of the Python loader, not a wrapper around
+// github.com/ingitdb/ingitdb-go/ingitdb. As of the v0.7.0 module, that
+// library does expose lower-level primitives this loader could have been
+// built on (validator.ReadDefinition, materializer.NewFileRecordsReader().
+// ReadRecords()) — the earlier version of this comment claiming no matching
+// primitive existed was wrong. The real reason this loader is its own port
+// rather than reusing those: ingitdb's own markdown record parser drops any
+// front-matter key not declared in the collection's columns (ingitdb/
+// parse.go), which would silently drop real, undeclared story data (e.g.
+// Famine's Castle's entities carry an undeclared `aliases` field). See
+// spec/decisions/0001-go-port-own-loader-not-ingitdb.md for the full
+// rationale, the declined alternative, and what would need to change
+// upstream to revisit this.
+//
+// This loader also does not implement every inGitDB record_file feature;
+// where it does not, it fails loudly instead of silently loading nothing
+// (review finding SERIOUS #8): a content_field other than the default
+// "content", a record format other than yaml/markdown (e.g. a name
+// template ending .yml/.json), and a root-collections.yaml namespace-import
+// key (containing "*") are all reported as unsupported rather than quietly
+// producing an empty collection.
+func loadFS(fsys fs.FS, projectLabel string) (*Graph, error) {
+	rootsRaw, err := fs.ReadFile(fsys, ".ingitdb/root-collections.yaml")
 	if err != nil {
-		return nil, fmt.Errorf("not a StoryGrapher inGitDB project: %s", project)
+		return nil, fmt.Errorf("not a StoryGrapher inGitDB project: %s", projectLabel)
 	}
 	var roots map[string]string
 	if err := yaml.Unmarshal(rootsRaw, &roots); err != nil || roots == nil {
@@ -144,7 +171,8 @@ func Load(project string) (*Graph, error) {
 		CollectionBaseDirs: map[string]string{},
 		HasDefinition:      map[string]bool{},
 		Order:              map[string][]string{},
-		Project:            project,
+		Project:            projectLabel,
+		FS:                 fsys,
 	}
 
 	// Deterministic iteration order for anything that depends on it (none of
@@ -157,12 +185,20 @@ func Load(project string) (*Graph, error) {
 	sort.Strings(names)
 
 	for _, collection := range names {
+		// Review finding SERIOUS #8: a root-collections.yaml key naming a
+		// namespace import (inGitDB's "collect every sub-collection under
+		// this prefix" convention, e.g. "artifacts.*") is not supported —
+		// this loader treats every key as exactly one collection.
+		if strings.Contains(collection, "*") {
+			return nil, fmt.Errorf("unsupported inGitDB feature: namespace import %q (wildcard root-collections.yaml keys are not supported)", collection)
+		}
+
 		relative := roots[collection]
-		base := filepath.Join(project, relative)
-		graph.CollectionBaseDirs[collection] = filepath.ToSlash(filepath.Clean(relative))
-		definitionPath := filepath.Join(base, ".collection", "definition.yaml")
+		base := path.Clean(relative)
+		graph.CollectionBaseDirs[collection] = base
+		definitionPath := path.Join(base, ".collection", "definition.yaml")
 		var definition Definition
-		if raw, err := os.ReadFile(definitionPath); err == nil {
+		if raw, err := fs.ReadFile(fsys, definitionPath); err == nil {
 			if err := yaml.Unmarshal(raw, &definition); err != nil {
 				return nil, fmt.Errorf("collection definition must be a mapping: %s", definitionPath)
 			}
@@ -170,13 +206,17 @@ func Load(project string) (*Graph, error) {
 		}
 		graph.Definitions[collection] = definition
 
+		if err := checkSupportedRecordFile(collection, definition.RecordFile); err != nil {
+			return nil, err
+		}
+
 		recordsDir := definition.RecordFile.RecordsDir
 		if recordsDir == "" {
 			recordsDir = "$records"
 		}
 		directory := base
 		if recordsDir != "." {
-			directory = filepath.Join(base, recordsDir)
+			directory = path.Join(base, recordsDir)
 		}
 		graph.CollectionDirs[collection] = directory
 
@@ -197,25 +237,21 @@ func Load(project string) (*Graph, error) {
 			}
 		}
 
-		matches, err := globRecords(directory, pattern)
+		matches, err := globRecords(fsys, directory, pattern)
 		if err != nil {
 			return nil, err
 		}
 		records := map[string]Record{}
-		for _, path := range matches {
-			ext := filepath.Ext(path)
+		for _, recordPath := range matches {
+			ext := path.Ext(recordPath)
 			if ext != ".yaml" && ext != ".md" {
 				continue
 			}
-			fileName := filepath.Base(path)
+			fileName := path.Base(recordPath)
 			if excluded != nil && excluded.MatchString(fileName) {
 				continue
 			}
-			relPath, err := filepath.Rel(directory, path)
-			if err != nil {
-				return nil, err
-			}
-			relPosix := filepath.ToSlash(relPath)
+			relPosix := strings.TrimPrefix(strings.TrimPrefix(recordPath, directory), "/")
 			match := keyPattern.FindStringSubmatch(relPosix)
 			if match == nil {
 				continue
@@ -224,18 +260,14 @@ func Load(project string) (*Graph, error) {
 			if _, exists := records[key]; exists {
 				return nil, fmt.Errorf("duplicate ID: %s/%s", collection, key)
 			}
-			record, err := readRecord(path)
+			record, err := readRecord(fsys, recordPath)
 			if err != nil {
 				return nil, err
 			}
 			record["id"] = key
 			records[key] = record
 			graph.Order[collection] = append(graph.Order[collection], key)
-			relFromProject, err := filepath.Rel(project, path)
-			if err != nil {
-				return nil, err
-			}
-			graph.RecordPaths[RecordPath{collection, key}] = filepath.ToSlash(relFromProject)
+			graph.RecordPaths[RecordPath{collection, key}] = recordPath
 		}
 		graph.Collections[collection] = records
 	}
@@ -246,6 +278,36 @@ func Load(project string) (*Graph, error) {
 		}
 	}
 	return graph, nil
+}
+
+// checkSupportedRecordFile fails loudly on inGitDB record_file features this
+// loader does not implement (review finding SERIOUS #8), rather than
+// silently matching zero records:
+//   - content_field other than the default "content": readRecord always
+//     stores markdown body text under the Go record key "content", which
+//     every content-aware feature (char-budget eviction, refs mentions,
+//     profile drift) reads directly; honouring an arbitrary declared field
+//     name would need threading that name through all of them.
+//   - a record format other than yaml/markdown, surfaced either via an
+//     explicit record_file.format or via a name template ending in an
+//     extension this loader's own matching loop does not recognise
+//     (.yaml/.md only) — most commonly .yml or .json.
+func checkSupportedRecordFile(collection string, rf RecordFile) error {
+	if rf.ContentField != "" && rf.ContentField != "content" {
+		return fmt.Errorf("unsupported inGitDB feature: %s declares content_field %q (only the default \"content\" is supported)", collection, rf.ContentField)
+	}
+	if rf.Format != "" && rf.Format != "yaml" && rf.Format != "markdown" {
+		return fmt.Errorf("unsupported inGitDB feature: %s declares record_file.format %q (only \"yaml\" and \"markdown\" are supported)", collection, rf.Format)
+	}
+	nameTemplate := rf.Name
+	if nameTemplate == "" {
+		return nil
+	}
+	ext := path.Ext(strings.ReplaceAll(nameTemplate, "{key}", "key"))
+	if ext != "" && ext != ".yaml" && ext != ".md" {
+		return fmt.Errorf("unsupported inGitDB feature: %s's record_file.name %q uses extension %q (only .yaml and .md are supported)", collection, nameTemplate, ext)
+	}
+	return nil
 }
 
 // globPattern turns a record_file.name template such as "{key}/README.md"
@@ -274,15 +336,18 @@ func keyRegexp(nameTemplate string) (*regexp.Regexp, error) {
 // globRecords replicates pathlib.Path.glob(pattern) for the limited pattern
 // shapes storygrapher's collection definitions use: one or two "/"-separated
 // segments, each a plain glob with at most one "*" wildcard. Like pathlib
-// glob, it never matches dotfiles/dotdirs.
-func globRecords(directory, pattern string) ([]string, error) {
+// glob, it never matches dotfiles/dotdirs (entries whose name starts with
+// "." — not just the collection's own ".collection" metadata directory, but
+// also any dotfile a story project happens to keep alongside its records,
+// e.g. editor swap files or a ".gitkeep").
+func globRecords(fsys fs.FS, directory, pattern string) ([]string, error) {
 	segments := splitSlash(pattern)
 	current := []string{directory}
 	for i, seg := range segments {
 		last := i == len(segments)-1
 		var next []string
 		for _, dir := range current {
-			entries, err := os.ReadDir(dir)
+			entries, err := fs.ReadDir(fsys, dir)
 			if err != nil {
 				continue // directory absent: no matches from this branch
 			}
@@ -291,14 +356,14 @@ func globRecords(directory, pattern string) ([]string, error) {
 				if len(name) > 0 && name[0] == '.' {
 					continue
 				}
-				ok, err := filepath.Match(seg, name)
+				ok, err := path.Match(seg, name)
 				if err != nil {
 					return nil, err
 				}
 				if !ok {
 					continue
 				}
-				full := filepath.Join(dir, name)
+				full := path.Join(dir, name)
 				if last {
 					if !entry.IsDir() {
 						next = append(next, full)

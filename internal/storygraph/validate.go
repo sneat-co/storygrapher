@@ -2,7 +2,7 @@ package storygraph
 
 import (
 	"fmt"
-	"path/filepath"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -414,12 +414,12 @@ func hasCandidateEntries(g *Graph, collection string) (bool, error) {
 		nameTemplate = "{key}.yaml"
 	}
 	pattern := globPattern(nameTemplate)
-	matches, err := globRecords(dir, pattern)
+	matches, err := globRecords(g.FS, dir, pattern)
 	if err != nil {
 		return false, err
 	}
-	for _, path := range matches {
-		ext := filepath.Ext(path)
+	for _, recordPath := range matches {
+		ext := path.Ext(recordPath)
 		if ext != ".yaml" && ext != ".md" {
 			continue // not a record file extension: a non-matching media file
 		}
@@ -430,7 +430,7 @@ func hasCandidateEntries(g *Graph, collection string) (bool, error) {
 		// folder ("{key}/README.md" layouts) are unaffected — this only
 		// excludes the file sitting directly in the records directory
 		// itself, not one one level down.
-		if filepath.Dir(path) == dir && filepath.Base(path) == "README.md" {
+		if path.Dir(recordPath) == dir && path.Base(recordPath) == "README.md" {
 			continue
 		}
 		return true, nil

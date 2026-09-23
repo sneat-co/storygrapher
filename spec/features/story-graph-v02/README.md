@@ -13,7 +13,7 @@ status: Draft
 
 Separate world events from ordered beats, give facts in-world truth and holder stances, use one authorial status vocabulary, strip generated References on load, and make `storygrapher validate` the single verdict with unambiguous references. Partial and relative world time and lifespans are included because the beat time model depends on them.
 
-This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided twelve format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
+This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided thirteen format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
 
 ## Problem
 
@@ -106,8 +106,8 @@ Proposed stance meanings (spec author):
 Rules:
 
 - `who` resolves to an entity, or to the reserved holder `reader`. `from`/`until` resolve to events and use S-1's three-valued comparison, with the same convention as fact windows (from inclusive, until exclusive). A provably inverted window is `invalid_temporal_range` (error); an unknown order is not an error.
-- **Enforcing `unaware`** (proposal, see [open question 1](#1-how-is-unaware-enforced)): the same holder may not hold incompatible stances on the same fact in windows that provably overlap. The incompatible pairs are `unaware` with any other stance, `knows` with `disbelieves`, `believes` with `disbelieves`, and `claims` with `denies`. A violation is `conflicting_stances` (error). A private stance combined with `claims` or `denies` is allowed; that combination is how lying is expressed.
-- `knows` on a `truth: false` fact is `knows_false_fact` (error). `knows` on an `ambiguous` fact is `knows_unsettled_fact` (error). `knows` on an `undecided` fact is `knows_unsettled_fact` (warning).
+- **Enforcing `unaware`. Decided (founder, 2026-09-23),** chosen option "Flag true clashes only": "Error when time windows overlap for: unaware vs any other stance; knows/believes vs disbelieves; claims vs denies. Allowed: believing one thing privately while claiming another publicly — that's how a lie is written. So Kelleher's 'unaware' must end before he 'suspects'." The rule applies to one holder's stances on one fact. A clash is reported as `conflicting_stances` (error) when the windows provably overlap; an `unknown` overlap is not an error. With from-inclusive, until-exclusive windows, `unaware` until E and `suspects` from E do not overlap.
+- Proposed by the spec author, not covered by decision 13 ([open question 2](#2-does-knows-require-settled-truth)): `knows` on a `truth: false` fact is `knows_false_fact` (error). `knows` on an `ambiguous` fact is `knows_unsettled_fact` (error). `knows` on an `undecided` fact is `knows_unsettled_fact` (warning).
 - **The reader** is a derived holder. The reader receives a record at the first placed beat, in narrative order, whose `reveals` lists it. Default-deny reader visibility is preserved: nothing is visible to a reader cut-off unless a placed beat at or before the cut-off reveals it. `revealed_in_chapter_id` and `revealed_in_scene_id` are replaced by beat `reveals` and are `legacy_field` (error). A hand-written reader stance exists only for deliberate misdirection (`{who: reader, stance: believes, until: …}`). Its `from`/`until` name **beats**, because the reader lives in narrative order, not world time.
 - **Derived, never stored:** a mistaken belief is `believes` on a `truth: false` fact or `disbelieves` on a `truth: true` fact. A rumour is a `believes` or `claims` stance by a holder of kind `group` on an `undecided` or `ambiguous` fact.
 - A fact's `from_event_id`/`until_event_id` remain its validity window, with the v0.1 convention (from inclusive, until exclusive).
@@ -222,7 +222,7 @@ entities/
 ### S-2. Lifespans replace verb rules and `physical`
 
 - `exists: {from: event, until: event}` on an entity declares its lifespan. Both bounds are optional. A list of windows expresses restoration (`exists: [{from: a, until: b}, {from: c}]`). A lifespan window includes both bound events: an entity takes part in its own creating and ending events. Death is `until: <death event>`, destruction is the same for an object, and restoration opens a new window. A provably inverted or overlapping window is `invalid_temporal_range` (error). A stateful fact's lifespan is its validity window (M2); no second field is added.
-- **Rule.** Take an event participant whose role is checked. If the event's world time is provably outside every window of that participant's lifespan, the result is `outside_lifespan` (error). An `unknown` comparison is not an error. The checked roles are `agent` and `present` (the review's text) plus `object` (spec author proposal, see [open question 2](#2-lifespan-rule-scope-checked-roles-and-non-factual-frames)).
+- **Rule.** Take an event participant whose role is checked. If the event's world time is provably outside every window of that participant's lifespan, the result is `outside_lifespan` (error). An `unknown` comparison is not an error. The checked roles are `agent` and `present` (the review's text) plus `object` (spec author proposal, see [open question 1](#1-lifespan-rule-scope-checked-roles-and-non-factual-frames)).
 - **Frames.** The error is suppressed only when at least one beat depicts the event and every beat that depicts it has a non-factual `frame` (`dream`, `imagined`, `hypothetical`). Flashbacks are checked like any other beat. Events with status `rejected` or `superseded` are ignored on both sides of the rule.
 - **Roles.** The rule reads `participants: [{who, role}]` (the review's S-3 shape: `agent`, `patient`, `object`, `present`, `mentioned`, with free extension; unknown roles are not checked). For an event without `participants`, the legacy fields map as follows: `actor_id` → `agent`, `participant_ids` → `present`, and `target_id` → `object` when the target's `kind` is `object`, otherwise `patient`. Replacing `actor_id`/`target_id` outright is review S-3 and out of scope.
 - `physical` is `legacy_field` (error); the migration removes it. The verbs `dies`, `destroyed`, `uses`, `takes`, `restored` and `replaced` carry no rule semantics. `action` stays free text.
@@ -624,7 +624,7 @@ Given `facts/button-meaning` with no entry for `close-friend`, when the stances 
 
 ### AC: unaware-is-enforced
 
-Given `facts/button-meaning` with `director: unaware`, when an entry `{who: director, stance: knows}` is added, then `conflicting_stances` is reported. Given the sister's `protagonist` entries (`unaware` until `sister-reveal`, `knows` from `sister-reveal`), then no conflict is reported.
+Given `facts/button-meaning` with `director: unaware`, when an entry `{who: director, stance: knows}` is added, then `conflicting_stances` is reported. Given the sister's `protagonist` entries (`unaware` until `sister-reveal`, `knows` from `sister-reveal`), then no conflict is reported. Given `director: unaware` until event E and `director: suspects` from E, then no conflict is reported; given `unaware` with no `until` and `suspects` from E, then `conflicting_stances` is reported. Given `believes` and `claims` of the opposite by one holder in the same window, then no conflict is reported.
 
 ### AC: knowing-requires-settled-truth
 
@@ -724,20 +724,9 @@ Given a fixture made of the six after-forms in [Before and after](#before-and-af
 
 ## Open Questions
 
-The founder decided twelve questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, breaking v0.1 fields now, and missing `truth` as an error. They are recorded in [Behavior](#behavior). The questions below are still open. They are ordered so that the one blocking the most other work comes first. Each recommendation is the spec author's.
+The founder decided thirteen questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, breaking v0.1 fields now, missing `truth` as an error, and which stance clashes are errors. They are recorded in [Behavior](#behavior). The questions below are still open. They are ordered so that the one blocking the most other work comes first. Each recommendation is the spec author's.
 
-### 1. How is `unaware` enforced?
-
-- **Question.** The founder decided that `unaware` is an enforced constraint. Which combinations does the validator reject?
-- **Example.** `director: unaware` on `facts/button-meaning`, then an agent adds `director: suspects` for Chapter 20.
-- **Options.**
-  - (a) This spec's table: `unaware` conflicts with every other stance, `knows` and `believes` each conflict with `disbelieves`, and `claims` conflicts with `denies`, in provably overlapping windows. `knows` requires settled truth.
-  - (b) Only `unaware` against other stances.
-  - (c) (a) plus `knows` against `suspects`.
-- **Blocks.** The M2 validator and every later leak check (E3) that consumes stances.
-- **Recommendation: (a).** It covers the blind-spot case and the obvious contradictions, and still allows a lie (a private stance plus `claims`).
-
-### 2. Lifespan rule scope: checked roles and non-factual frames
+### 1. Lifespan rule scope: checked roles and non-factual frames
 
 - **Question.** Which participant roles does the lifespan rule check, and which frames exempt an event?
 - **Example.** In the Ashes tests, `alice uses ledger` after the ledger burns is an error in v0.1. Under S-3 the ledger's role is `object`, which the review's rule ("role `agent` or `present`") does not check.
@@ -749,6 +738,17 @@ The founder decided twelve questions on 2026-09-23: where beats live, beat synta
   Frames: a closed list of `ordinary`, `flashback`, `dream`, `imagined` and `hypothetical`, where the last three are non-factual. The alternative is a list the story can extend.
 - **Blocks.** The S-2 validator and the death/destruction parity tests.
 - **Recommendation: (b), with a closed frame list.** (b) keeps v0.1's destruction check, which (a) would silently drop. It does not flag acts on a dead body (`patient`). A closed list stops a story from exempting errors by inventing a frame.
+
+### 2. Does `knows` require settled truth?
+
+- **Question.** Decision 13 covers clashes between stances. Should the validator also check a `knows` stance against the fact's `truth`?
+- **Example.** `facts/no-physical-forcing` has `truth: undecided`. An agent adds `{who: protagonist, stance: knows}` for Chapter 3, which quietly treats the open question J1 as settled.
+- **Options.**
+  - (a) `knows` on `truth: false` is an error, on `ambiguous` an error, and on `undecided` a warning.
+  - (b) Only `knows` on `truth: false` is an error.
+  - (c) No check; `knows` is independent of `truth`.
+- **Blocks.** Two M2 validator rules. Nothing else depends on it.
+- **Recommendation: (a).** Knowing a false thing is a contradiction. Knowing an ambiguous thing would resolve what the founder decided agents must never resolve. Knowing an undecided thing is worth a warning, because the author has not decided yet.
 
 ### 3. Where does v0.1 `deprecated` go?
 
@@ -768,12 +768,12 @@ The spec was checked against the review's final (round-2) text of M1–M5, S-1 a
 2. **`location` on both layers.** The review gives events a `location` and also calls the beat "the only owner of … `location`". This spec keeps both, with distinct meanings: the world location of an occurrence, and the setting of the beat on the page. "Only owner" is kept for `frame`, `pov`, `depicts`, `reveals` and `uses`.
 3. **Examples keep `subject_id` and string `source`.** The review's examples use `subject` and `{ref: …}`. Neither rename is part of M1–M5. The structured `source` is a §11 simplification.
 4. **Example content trimmed to the records.** Chapter 1 keeps its ID `01-arrival`, because the review's `arrival` would clash with `events/arrival`. The review's `reveals: [lisa-gift-claim]` (no such fact exists) and `sets_up` (S-9) are left out, and so is `close-friend`'s stance on `button-meaning` (the records do not name Finn). `sister-enrolled` gains a `source` pointing at the bible section.
-5. **S-2 checked roles add `object`.** This is open question 2. Without it, S-2 would not replace v0.1's destruction rule as the review claims it does.
+5. **S-2 checked roles add `object`.** This is open question 1. Without it, S-2 would not replace v0.1's destruction rule as the review claims it does.
 6. **S-2 details the review leaves unstated.** Lifespan windows include both bound events, so that "Death is `until: <death event>`" does not flag the death event itself. Fact validity windows keep the v0.1 until-exclusive convention. A stateful fact uses its existing validity window instead of a new `exists` field. The frame exemption applies only when every depicting beat is non-factual. Rejected and superseded events are ignored.
 7. **S-3 is pulled in partially.** S-2's rule needs roles, so this spec reads S-3's `participants` shape and maps the legacy fields. It does not replace them.
 8. **Field-typed references (M5).** A field declared with one target collection is treated as typed, so the bare-uniqueness rule applies to inline links, polymorphic fields and command-line IDs. Beats resolve as the virtual collection `beats` (`[[beats/<id>]]`), not the `beat:` prefix used in review S-6.
 9. **Reader stance bounds are beats.** The review's misdirection example writes `until: …` without saying what it names. The reader lives in narrative order, so its bounds are beats.
-10. **Rules this spec adds** (spec author proposals, not in the review): `knows` requires settled truth, the stance-conflict table (open question 1), `flashback_depicts_later_event` and `flashback_without_anchor`, `outline_mismatch`, the meaning of `~` and of `gap`, `reader` as a reserved holder, `undecided_truth` as the surface of the decided "open-decision list", `legacy_status` hints, and `undeclared_subcollection`.
+10. **Rules this spec adds** (spec author proposals, not in the review): `knows` requires settled truth (open question 2), `flashback_depicts_later_event` and `flashback_without_anchor`, `outline_mismatch`, the meaning of `~` and of `gap`, `reader` as a reserved holder, `undecided_truth` as the surface of the decided "open-decision list", `legacy_status` hints, and `undeclared_subcollection`.
 11. **Diagnostics shape.** Only the fields the ACs need are specified. The review's §11 diagnostics simplification (`evidence` + `rule` + `resolution` records) is not adopted here.
 12. **Entity folders replace both of the review's options.** Review §11 offered either a `kinds.yaml` registry over one entity namespace or keeping category collections with typed references. The founder chose nested folders (decision 6), which is neither. Inside the entity tree, this changes M5's "IDs are unique within a collection, as today" into story-wide uniqueness. Decision 10 resolved the tension with decision 5: IDs are unique across the entity tree, and clashes with other collections stay typed.
 13. **The sugar-cube merge is proposed, not decided.** The review treats `sugar-cube` as an identity question for the author (J3). Following the coordinator's framing of decision 6, this spec presents the merge as the proposed migration and leaves J3 with the author.

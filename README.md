@@ -6,20 +6,47 @@ The story lives in a writer-owned Git repository. [inGitDB](https://ingitdb.com)
 
 StoryGrapher is a codename and an MVP. The reusable primitives could eventually describe projects or histories; this repository deliberately tests them on fiction.
 
+## Install
+
+StoryGrapher is a Go CLI. This repository is private, so `go install` needs
+`GOPRIVATE` set:
+
+```sh
+GOPRIVATE=github.com/sneat-co go install github.com/sneat-co/storygrapher/cmd/storygrapher@latest
+```
+
+Or build from a checkout of this repository:
+
+```sh
+go build -o storygrapher ./cmd/storygrapher
+```
+
 ## Try the sample
 
 ```sh
-python3 -m pip install -r requirements.txt
 ingitdb validate --path examples/ashes
-python3 -m storygrapher --project examples/ashes context alice bob
-python3 -m storygrapher --project examples/ashes context alice --at-chapter chapter-12 --budget 8 --char-budget 5000
-python3 -m storygrapher --project examples/ashes explain events/ledger-found
-python3 -m storygrapher --project examples/ashes knowledge alice --at-world-event secret-revealed
-python3 -m storygrapher --project examples/ashes validate
-python3 -m unittest discover -s tests -v
+storygrapher --project examples/ashes context alice bob
+storygrapher --project examples/ashes context alice --at-chapter chapter-12 --budget 8 --char-budget 5000
+storygrapher --project examples/ashes explain events/ledger-found
+storygrapher --project examples/ashes knowledge alice --at-world-event secret-revealed
+storygrapher --project examples/ashes validate
+storygrapher --project examples/ashes stats
+storygrapher --project examples/ashes refs alice
+storygrapher version
+go test ./...
 ```
 
-Copy `templates/story/` into a new Git repository to start a story. Install `skills/storygrapher/SKILL.md` in an agent's skill directory, or point the agent at it. The sample is in `examples/ashes/`. Run the commands from this repository root, or install this package into the agent environment.
+Copy `templates/story/` into a new Git repository to start a story. Install `skills/storygrapher/SKILL.md` in an agent's skill directory, or point the agent at it. The sample is in `examples/ashes/`. Run the commands from this repository root, or install the `storygrapher` binary anywhere on the agent's `PATH`.
+
+## Command reference
+
+- `storygrapher --project PATH validate` — reference integrity and story rules. Exit 1 means one or more blocking (un-suppressed error-severity) diagnostics; exit 2 means invalid input (e.g. not a StoryGrapher project). Diagnostic codes include the original `unknown_reference`, `missing_required_field`, `invalid_chapter_number`, `duplicate_chapter_number`, `invalid_event_status`, `missing_physical_flag`, `invalid_world_date`, `character_action_after_death`, `object_used_after_destruction`, `invalid_fact_status`, `unknown_fact_value`, `invalid_temporal_range`, `world_time_reversal`, plus `empty_collection` (error: a collection's records directory has candidate files but loaded zero records), `ambiguous_id` (warning: an ID used in more than one collection), `profile_foreign_key_removed` and `profile_column_removed` (warnings: a story's own collection definition dropped a foreign key or column the starter template declares).
+- `storygrapher --project PATH context IDS... [--at-chapter ID] [--budget N] [--content-limit N] [--char-budget N]` — a stable, alias-aware one-hop neighborhood. An ID that resolves to no entity, or an alias matching more than one entity, is an error (exit 2) with up to 5 ranked candidates on stderr — `context Cian nonexistent-id` used to exit 0. When `--char-budget` is exceeded, StoryGrapher first strips `content` from records (marking `content_evicted: true`, in the same eviction order as before) before dropping any whole record.
+- `storygrapher --project PATH explain COLLECTION/ID` — recorded provenance for a `facts/ID` or `events/ID` record. A missing record is an error with candidates.
+- `storygrapher --project PATH knowledge CHARACTER --at-world-event EVENT` — compares explicit acquisition and query dates. An unknown character or event is an error with candidates.
+- `storygrapher --project PATH refs ID` — every record that references ID: a declared foreign-key field naming it, or its owning collection/ID mentioned in another record's markdown content (an inline-code `` `collection/ID` `` or a relative link to `collection/ID/`). An unknown ID is an error with candidates.
+- `storygrapher --project PATH stats` — a record count per declared collection.
+- `storygrapher version` — version, commit and build date (`--json` for machine-readable output).
 
 The schema is under each root collection's `.collection/definition.yaml`, for example `templates/story/chapters/.collection/definition.yaml`. The template reserves `data/` for auxiliary material such as CSV files. It uses `record_file.records_dir: '.'` and item directories: `plotlines/hold-the-line-button/README.md` is a queryable record and can sit beside illustrations or notes. YAML items use `<id>/record.yaml` with a sibling README for browsing. Use inGitDB CLI v0.67.0 or newer for this layout. StoryGrapher also reads older `$records` layouts when `records_dir` is omitted. Markdown records keep profiles pleasant to read; YAML records keep edges and chronology concise. IDs come from item directory names. World time (`world_at`) and narrative order (chapter `number`) are distinct. The template includes optional scenes, knowledge, and plotlines. Facts carry a source and acceptance status; events can link participants and plotlines. A knowledge record separates a character learning a fact from the chapter where the reader learns it. An intentional flashback can be marked with `frame: flashback` while retaining its actual world date. Projects can add artifact categories as dotted inGitDB collections, such as `artifacts.food: artifacts/food` in `.ingitdb/root-collections.yaml`; each category has its own definition and item folders with README pages. The [skill](skills/storygrapher/SKILL.md) describes category creation and correction propagation.
 

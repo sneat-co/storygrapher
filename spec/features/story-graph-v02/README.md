@@ -262,6 +262,7 @@ Rules:
 - A column declared with `foreign_key: entities`, in any collection, matches any record in the entity tree. A sub-collection is not a foreign-key target of its own; a column that should point at a pupil file declares `foreign_key: entities`. A definition whose `foreign_key` names a collection that does not exist, including a sub-collection name such as `documents`, is reported as `unknown_reference` on the definition file and column.
 - A record in the entity tree is addressed by its bare ID or by `entities/<id>`, never by its folder path or its sub-collection. `[[entities/cian-byrne]]` is valid. `[[documents/cian-byrne]]` and `[[entities/protagonist/documents/cian-byrne]]` are `unknown_reference`, with candidate `entities/cian-byrne`.
 - **Field-typed references.** A reference field whose definition or profile entry names exactly one target (for example `subject_id` → the entity tree, `depicts` → events) is typed by that declaration. Its bare value is never ambiguous, even when the ID clashes with another collection. The bare-uniqueness rule of decision 5 applies to inline links, to polymorphic fields (`reveals`, `uses`) and to IDs given on the command line.
+- Outside the entity tree, the typed form is `<collection ID>/<id>`, using the collection ID from `.ingitdb/root-collections.yaml` (for example `questions/protagonist` or `artifacts.food/sugar-cube`), never a folder path.
 - Beats take part in resolution as the virtual collection `beats`. Beat IDs are unique among beats, and the typed form is `beats/<id>` (`[[beats/crossing-memory]]`).
 - **Reserved IDs.** `reader` is the reserved holder in `held_by`. A record with the ID `reader` in any collection, or a beat with that ID, is `reserved_id` (error). A story collection named `beats` is also `reserved_id`.
 
@@ -551,7 +552,7 @@ Spec author's detail. The S-6 query commands are out of scope, but the two v0.1 
 
 ## Before and after: six Famine's Castle records
 
-The records are transcribed from `trakhimenok/famines-castle@870776b`. Since the reviewed revision `cbff934`, the only change among them is one extra plotline link in `chapters/01-arrival`'s generated References block. Comments marked *author judgement* are steps a migration cannot take on its own. No story fact is added. Where the after-form needs a relation the records imply but do not state as a field, the comment quotes the record text it comes from.
+The records are transcribed from `trakhimenok/famines-castle@870776b`. Since the reviewed revision `cbff934`, the only change among them is one extra plotline link in `chapters/01-arrival`'s generated References block. Each after-form is what `storygrapher migrate` writes, plus the author's answers to the items it lists. Every line that is an answer is marked *author judgement*, and quotes the record text that suggests it. These answers are examples of what the author might choose, not story facts this spec adds.
 
 ### 1. Chapter 1 beats (`chapters/01-arrival`)
 
@@ -579,40 +580,42 @@ In fragments during the office conversation, Cian remembers his parents and the 
 
 The other two beats follow the same pattern: "The departing boy's sugar cube" (order 3, flashback, event `older-boy-passes-sugar-cube`) and "The wrong first ticket" (order 4, ordinary, event `cheesecake-ticket-refused`). The four events carry `chapter_id: 01-arrival`, `order` 1–4 and `physical`.
 
-After:
+After (`migrate` output; the author-judgement lines are answers to listed items):
 
 ```markdown
 ---
 title: Mr Kelleher's Office
-status: proposed   # M3: the prose "Proposed order" / "Proposed opening" becomes the record's status
 end_hook: Cian offers ticket 2 for cheesecake at the dining-room door; the attendant says they start with #1, and the sugar cube breaks in his fist.
 beats:
-  - id: office-welcome
+  - id: private-welcome-in-the-directors-office
     pov: protagonist
     location: castle
     depicts: [director-interview]
-  - id: crossing-memory
+    reveals: [mashed-potato, cheesecake, artifacts.food/sugar-cube]
+      # author judgement, from three revealed_in_chapter_id: 01-arrival values: "He gives Cian two numbered
+      # tickets for his first supper: 1 - mashed potato, 2 - cheesecake"; "makes Cian aware of the hidden sugar cube"
+  - id: the-crossing
     frame: flashback
     pov: protagonist
-    narrated_during: director-interview   # "In fragments during the office conversation"
+    narrated_during: director-interview   # author judgement: "In fragments during the office conversation"
     depicts: [arrival]
-  - id: sugar-cube-memory
+  - id: the-departing-boys-sugar-cube
     frame: flashback
     pov: protagonist
-    narrated_during: director-interview   # "The sugar-cube handoff follows as a separate memory beat"
+    narrated_during: director-interview   # author judgement: "The sugar-cube handoff follows as a separate memory beat"
     depicts: [older-boy-passes-sugar-cube]
-  - id: wrong-ticket
+  - id: the-wrong-first-ticket
     pov: protagonist
     depicts: [cheesecake-ticket-refused]
 ---
 …
 ## Planned beats
 
-### Private welcome in the director's office {#office-welcome}
+### Private welcome in the director's office {#private-welcome-in-the-directors-office}
 
 The chapter opens with Mr Kelleher welcoming Cian … (prose unchanged)
 
-### The crossing {#crossing-memory}
+### The crossing {#the-crossing}
 
 In fragments during the office conversation, Cian remembers his parents and the boat crossing. …
 ```
@@ -622,16 +625,20 @@ In fragments during the office conversation, Cian remembers his parents and the 
 chapters: [01-arrival, 02-first-ticket, 03-first-meals, 04-trolley-line, …]
 ```
 
+`migrate` takes each beat ID from its heading (lower case, apostrophes dropped, other runs of non-alphanumeric characters turned into `-`). It moves the "Proposed order · Presentation · Point of view · Location · Event" line into the beat entry and removes it from the prose. The author may shorten the IDs, for example to the `crossing-memory` that decision 2's option preview showed. Before migration nothing refers to a beat, so a rename touches only the chapter file.
+
+`sugar-cube` is typed as `artifacts.food/sugar-cube` (the collection ID from `.ingitdb/root-collections.yaml`) because `reveals` is polymorphic and the ID clashes with `entities/sugar-cube` until J3 is answered. `cheesecake` and `mashed-potato` are unique, so they stay bare.
+
 Event changes:
 
-| Event | Removed | Added |
+| Event | Removed (mechanical) | Added (*author judgement*) |
 | --- | --- | --- |
 | `director-interview` | `chapter_id`, `order: 1`, `physical: false` | `after: [arrival]`, from the chapter's "The earlier arrival and sugar-cube handoff appear as flashbacks" |
-| `arrival` | `chapter_id`, `order: 2`, `physical: true`, boilerplate `content` | — |
+| `arrival` | `chapter_id`, `order: 2`, `physical: true`, the boilerplate `content` (M3) | — |
 | `older-boy-passes-sugar-cube` | see record 2 | see record 2 |
 | `cheesecake-ticket-refused` | `chapter_id`, `order: 4`, `physical: true` | `after: [director-interview]`: the tickets are handed over in the interview ("He gives Cian two numbered tickets for his first supper") |
 
-Result: the world order is `older-boy-passes-sugar-cube` < `arrival` < `director-interview` < `cheesecake-ticket-refused`. Beats 2 and 3 show their events in reverse world order, which the review names as a test case. Both are flashbacks, so no `world_time_reversal` is reported, and neither flashback depicts an event after its anchor. The chapter keeps the ID `01-arrival`. Dropping the number prefix is an optional rename (*author judgement*): the review's example ID `arrival` would clash with `events/arrival`, so it would need typed references. The review's example also had `reveals: [lisa-gift-claim]` and `sets_up: [ticket-condition]`. Both are left out: no such fact exists in the story, and setups (S-9) are out of scope.
+Result: the world order is `older-boy-passes-sugar-cube` < `arrival` < `director-interview` < `cheesecake-ticket-refused`. Beats 2 and 3 show their events in reverse world order, which the review names as a test case. Both are flashbacks, so no `world_time_reversal` is reported, and neither flashback depicts an event after its anchor. The chapter keeps the ID `01-arrival`. Dropping the number prefix is an optional rename (*author judgement*): the review's example ID `arrival` would clash with `events/arrival`, so it would need typed references. The review's example also had `reveals: [lisa-gift-claim]` and `sets_up: [ticket-condition]`. Both are left out: no such fact exists in the story, and setups (S-9) are out of scope. The review's example also gave the chapter a status; v0.1 chapters have none, and `migrate` adds none.
 
 ### 2. `events/older-boy-passes-sugar-cube`
 
@@ -654,18 +661,16 @@ After:
 
 ```yaml
 title: Departing boy passes a sugar cube
+actor_id: departing-boy                  # S-2 reads it as role agent
 action: passes-on
-participants:
-  - {who: departing-boy, role: agent}
-  - {who: sugar-cube, role: object}      # entities/sugar-cube (one entity if the proposed merge is accepted; J3 is the author's call)
-  - {who: protagonist, role: present}    # "gives Cian" (author judgement: adding a participant the content names)
-before: [director-interview, arrival]    # "precedes the director interview"; arrival from "at the mainland pier" (author to confirm)
+target_id: sugar-cube                    # entities/sugar-cube (field-typed); kind object, so S-2 reads it as role object
+before: [director-interview, arrival]    # author judgement: "precedes the director interview"; arrival from "at the mainland pier"
 status: proposed
 source: author correction 2026-09-22
-content: An older pupil silently gives Cian a sugar cube at the mainland pier.
+content: An older pupil silently gives Cian a sugar cube at the mainland pier. Its actual world time precedes the director interview, though the chapter presents it as a flashback. The later button ritual does not exist yet.
 ```
 
-The sentence about presentation now lives on beat `sugar-cube-memory`. The sentence about world time is now `before:`. "The later button ritual does not exist yet" is now the lifespan on `hold-the-line-button` (record 3). If anyone adds the button as a participant here, `outside_lifespan` catches it.
+`chapter_id`, `order` and `physical` are removed mechanically. `actor_id` and `target_id` stay, because replacing them with `participants` is review S-3 (see [Open Questions](#open-questions)). Cian is not recorded as present: adding a participant is an S-3 change. The `content` is unchanged. Its second sentence is now also expressed as structure: "precedes the director interview" by `before:`, and "presents it as a flashback" by beat `the-departing-boys-sugar-cube`. Removing that sentence is *author judgement*. "The later button ritual does not exist yet" is now the lifespan on `hold-the-line-button` (record 3). If anyone adds the button to this event (for example in `participant_ids`), `outside_lifespan` reports it: as a warning while `button-ritual-created` is `proposed`, and as an error once it is `accepted`.
 
 ### 3. The button-meaning blind spot
 
@@ -682,7 +687,7 @@ Working direction: there is no button tradition when Cian arrives. Cian and his 
 
 `entities/hold-the-line-button` (`status: candidate`) says "Cian and his friends may make an ordinary uniform button into a new token of solidarity during collective resistance … No button ritual exists at Cian's arrival". The plotline adds "Keep the director's actual knowledge distinct from his assumptions."
 
-After:
+After (every line is *author judgement* except the status change, because v0.1 has nothing for `migrate` to convert):
 
 ```yaml
 # facts/button-meaning/record.yaml (new)
@@ -699,8 +704,8 @@ held_by:
 
 ```yaml
 # entities/hold-the-line-button front matter (changed fields)
-status: proposed                          # was candidate (M3)
-exists: {from: button-ritual-created}
+status: proposed                          # was candidate (M3, mechanical)
+exists: {from: button-ritual-created}     # "No button ritual exists at Cian's arrival"
 ```
 
 ```yaml
@@ -708,13 +713,13 @@ exists: {from: button-ritual-created}
 after: [arrival]                          # "the ritual does not exist when Cian arrives"
 ```
 
-The question stays as a guardrail, with `state: open` and `status: accepted`. Its body can link `[[button-meaning]]`. `director` holding `knows`, `believes` or `suspects` on `button-meaning` in any window now gives `conflicting_stances`. The review's example also gave `close-friend` a `knows` stance. It is left out because the records say "Cian and his friends" without naming Finn.
+The question stays as a guardrail; `migrate` rewrites its `status: open` to `state: open` and `status: accepted`. Its body can link `[[button-meaning]]`. Any other stance by `director` on `button-meaning`, in any window, now gives `conflicting_stances` (decision 13). The fact has no `from_event_id`, so `knows_before_fact` does not apply. The review's example also gave `close-friend` a `knows` stance. It is left out because the records say "Cian and his friends" without naming Finn.
 
 ### 4. The sister's enrolment
 
 Before: prose only. `entities/sister` (`status: planned`): "A possible ending reveals her enrolment in a girls-only counterpart." `events/sister-reveal`: `actor_id: protagonist`, `action: learns-about`, `target_id: girls-school`, `physical: false`, `content: Candidate progression, not settled canon.` The `chapters/22-sister-reveal` beat: "After leaving, the protagonist may learn that his parents have enrolled his sister in a girls-only counterpart." `characters/plans/protagonist.md`: "He protects his sister Niamh by reassuring himself that a boys-only school cannot take her."
 
-After:
+After (the new fact, its stances and the beat's `reveals` are *author judgement*):
 
 ```yaml
 # facts/sister-enrolled/record.yaml (new)
@@ -724,8 +729,10 @@ value: girls-school
 truth: true
 status: proposed                          # "may learn": the whole reveal is still a proposal
 source: sources/story-repository-spec.md#sister--sequel-hook
+# no from_event_id: the bible says "Near the ending, after he leaves, he learns his parents ... have enrolled
+# his sister", and no event records the enrolment itself. When it holds from is an author item.
 held_by:
-  - {who: parents, stance: knows}
+  - {who: parents, stance: knows}         # author judgement: no from, for the same reason
   - {who: protagonist, stance: unaware, until: sister-reveal}
   - {who: protagonist, stance: knows, from: sister-reveal}
 ```
@@ -733,14 +740,14 @@ held_by:
 ```yaml
 # chapters/22-sister-reveal front matter (beats)
 beats:
-  - id: departure-and-sister-reveal       # slug of the existing heading
+  - id: departure-and-sister-reveal       # migrate: slug of the existing heading
     pov: protagonist
     location: island
     depicts: [sister-reveal]
     reveals: [sister-enrolled]
 ```
 
-The reader holder now receives `sister-enrolled` at this beat and at no earlier one. The "earlier hints" stay unrecorded until the author decides them (story report J4). The two protagonist stances do not conflict: `unaware` ends where `knows` starts, at `sister-reveal`.
+The reader now receives `sister-enrolled` at this beat and at no earlier one, with a derived `knows` stance because its `truth` is `true`. A missing `from_event_id` is not recorded (M2), so the fact is not treated as true from the start of the story, and `knows_before_fact` cannot fire until the author adds an enrolment event. The "earlier hints" stay unrecorded until the author decides them (story report J4). The two protagonist stances do not conflict: `unaware` ends where `knows` starts, at `sister-reveal`.
 
 ### 5. The age fact (`facts/protagonist-age`)
 
@@ -760,12 +767,12 @@ After:
 subject_id: protagonist
 predicate: ageAtStart
 value: '11'
-truth: true
+truth: true                                # author judgement: migrate lists the fact (decision 12)
 status: canonical
 source: author decision 2026-09-22
 ```
 
-The M4 step is in the prose. Three records restate the age: `entities/protagonist` ("eleven at the start by author decision"), `events/director-interview` ("briefly confirms that he is eleven", in `content` and its README copy) and `chapters/01-arrival` ("A brief age check establishes that he is eleven"). Each can link `[[protagonist-age]]` instead of restating it (*author judgement*: the wording is the author's). The manuscript's "You're eleven, Cian?" is story prose and stays. A future age change then edits one record, and `refs protagonist-age` lists every linking record to review.
+The M4 step is in the prose. Three records restate the age: `entities/protagonist` ("eleven at the start by author decision"), `events/director-interview` ("briefly confirms that he is eleven", in `content` and its README copy) and `chapters/01-arrival` ("A brief age check establishes that he is eleven"). Each can link `[[protagonist-age]]` instead of restating it (*author judgement*: the wording is the author's). The manuscript's "You're eleven, Cian?" is story prose and stays. `storygrapher validate` then resolves each `[[protagonist-age]]` link as a `mentions` edge. A future age change edits one record, and the S-6 `refs` command (out of scope) can list every linking record to review.
 
 ### 6. `facts/no-force-claim`
 
@@ -782,10 +789,11 @@ source: sources/story-repository-spec.md
 After:
 
 ```yaml
-# facts/no-physical-forcing/record.yaml (replaces facts/no-force-claim; the rename is author judgement)
+# facts/no-physical-forcing/record.yaml (replaces facts/no-force-claim; the whole rewrite is author judgement,
+# the 'claim by someone' answer of decision 12)
 subject_id: boys-school
 predicate: forcesEating
-value: false
+value: 'false'                            # a string, as the facts profile requires
 truth: undecided                          # story report J1: true, false, or deliberately ambiguous?
 status: accepted
 source: sources/story-repository-spec.md#food-rewards-and-trade   # "The school claims not to physically force eating."
@@ -793,7 +801,7 @@ held_by:
   - {who: boys-school, stance: claims}
 ```
 
-The claim is a stance, and the in-world truth is a separate, recordable field. Because `truth` is `undecided`, the fact appears in the open-decision list until the author answers J1. If the author wants the story never to settle it, the value becomes `ambiguous`, and agents must then protect it.
+The claim is a stance, and the in-world truth is a separate, recordable field. Because `truth` is `undecided`, `storygrapher validate` reports it as `undecided_truth` until the author answers J1. If the author wants the story never to settle it, the value becomes `ambiguous`, and agents must then protect it.
 
 ## Migration
 

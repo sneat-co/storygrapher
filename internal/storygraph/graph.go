@@ -242,6 +242,14 @@ func globPattern(nameTemplate string) string {
 // keyRegexp ports `"^" + re.escape(name_template).replace(r"\{key\}",
 // r"(?P<key>[^/]+)") + "$"`.
 func keyRegexp(nameTemplate string) (*regexp.Regexp, error) {
+	// Review finding SERIOUS #4: a record_file.name with no "{key}"
+	// placeholder at all (e.g. a flat "all.yaml" collection file, which
+	// inGitDB supports but this loader does not) used to reach
+	// SubexpIndex("key") returning -1 and panic on `match[-1]` the first
+	// time a collection was loaded. Fail loudly and specifically instead.
+	if !strings.Contains(nameTemplate, "{key}") {
+		return nil, fmt.Errorf("unsupported inGitDB collection layout: record_file.name %q has no {key} placeholder", nameTemplate)
+	}
 	escaped := regexp.QuoteMeta(nameTemplate)
 	escapedKey := regexp.QuoteMeta("{key}")
 	pattern := "^" + strings.ReplaceAll(escaped, escapedKey, `(?P<key>[^/]+)`) + "$"

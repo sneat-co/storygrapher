@@ -159,6 +159,23 @@ func TestLoadErrors(t *testing.T) {
 	if _, err := Load(root2); err == nil {
 		t.Fatalf("expected an error for a non-mapping collection definition")
 	}
+
+	// Review finding SERIOUS #4: a record_file.name with no "{key}"
+	// placeholder (e.g. a flat "all.yaml" collection file — an inGitDB
+	// layout this loader does not support) used to panic instead of
+	// returning a clear error.
+	root3 := t.TempDir()
+	mkdir(t, filepath.Join(root3, ".ingitdb"))
+	writeFile(t, filepath.Join(root3, ".ingitdb", "root-collections.yaml"), "entities: entities\n")
+	writeFile(t, filepath.Join(root3, "entities", ".collection", "definition.yaml"), "record_file:\n  name: all.yaml\n")
+	writeFile(t, filepath.Join(root3, "entities", "$records", "all.yaml"), "- name: Alice\n")
+	_, err := Load(root3)
+	if err == nil {
+		t.Fatalf("expected an error for a name template with no {key} placeholder")
+	}
+	if !strings.Contains(err.Error(), "unsupported inGitDB collection layout") {
+		t.Fatalf("expected an 'unsupported inGitDB collection layout' error, got: %v", err)
+	}
 }
 
 func TestLoadDuplicateIDIsAnError(t *testing.T) {

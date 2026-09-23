@@ -80,6 +80,13 @@ func TestProfileDriftDiagnosticsSkipsCollectionWithNoMatchingTemplate(t *testing
 				Columns: map[string]Column{"whatever": {Type: "string"}},
 			},
 		},
+		// HasDefinition: true distinguishes this from round-2 review
+		// finding #5's "no definition.yaml at all" case (see
+		// TestProfileDriftDiagnosticsSkipsCollectionWithNoDefinitionAtAll
+		// in part2_test.go) — this collection does have its own
+		// definition, it just has no same-named template to compare it
+		// against.
+		HasDefinition: map[string]bool{"a-custom-collection-not-in-any-template": true},
 	}
 	issues, err := profileDriftDiagnostics(g)
 	if err != nil {

@@ -79,6 +79,16 @@ func profileDriftDiagnostics(g *Graph) ([]*Diagnostic, error) {
 	var issues []*Diagnostic
 	collections := sortedKeys(g.Definitions)
 	for _, collection := range collections {
+		// Round-2 review finding #5: a collection with no definition.yaml
+		// at all (g.Definitions[collection] is the zero Definition, empty
+		// Columns) never "removed" any template column — it simply has no
+		// custom definition to compare, the same legacy/no-definition case
+		// Part 2 issue 8 already exempts from FK/required-field checking
+		// elsewhere. Without this guard every template column false-
+		// positived as profile_column_removed for such a collection.
+		if !g.HasDefinition[collection] {
+			continue
+		}
 		template, ok := templates[collection]
 		if !ok {
 			continue

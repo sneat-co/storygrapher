@@ -306,6 +306,46 @@ func TestProfileDriftDiagnostics(t *testing.T) {
 	}
 }
 
+// Round-2 review finding #5: a collection with no definition.yaml at all
+// (the "legacy" case Part 2 issue 8 already exempts from FK/required-field
+// checking) must not be reported as having "removed" every template
+// column — it simply never declared a custom definition to compare against
+// the template in the first place.
+func TestProfileDriftDiagnosticsSkipsCollectionWithNoDefinitionAtAll(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+
+	// relationships' own record layout ({key}.yaml under $records) already
+	// matches the loader's defaults, so removing its definition.yaml keeps
+	// it loading, just without a custom schema to compare.
+	definition := filepath.Join(project, "data", "relationships", ".collection", "definition.yaml")
+	if err := os.Remove(definition); err != nil {
+		t.Fatal(err)
+	}
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.HasDefinition["relationships"] {
+		t.Fatalf("expected relationships to have no definition after removing its definition.yaml")
+	}
+	if len(g.Collections["relationships"]) == 0 {
+		t.Fatalf("expected relationships to still load records under the legacy/no-definition path")
+	}
+
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range issues {
+		if i.getString("collection") == "relationships" && (i.Code == "profile_column_removed" || i.Code == "profile_column_weakened") {
+			t.Fatalf("did not expect profile drift diagnostics for a collection with no definition.yaml, got %+v", i)
+		}
+	}
+}
+
 // Issue 6 (design review M5): warn about an ID present in more than one
 // collection.
 func TestAmbiguousIDDiagnostic(t *testing.T) {

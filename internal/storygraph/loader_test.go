@@ -137,6 +137,30 @@ func TestLoadSkipsGlobMatchThatIsNotAKeyRegexpMatch(t *testing.T) {
 	}
 }
 
+// path.Match's "*" has no special leading-dot treatment (unlike a shell
+// glob's default), so ".alice.yaml" glob-matches the record template's
+// "*.yaml" pattern; without globRecords' own dotfile/dotdir skip (review
+// finding minor #8), a stray dotfile such as an editor swap file or
+// ".DS_Store" left alongside real records would load as a spurious entity.
+func TestLoadIgnoresDotfilesAndDotDirsWhenGlobbing(t *testing.T) {
+	fsys := fstest.MapFS{
+		".ingitdb/root-collections.yaml":       {Data: []byte("entities: entities\n")},
+		"entities/.collection/definition.yaml": {Data: []byte("")},
+		"entities/$records/alice.yaml":         {Data: []byte("name: Alice\n")},
+		"entities/$records/.alice.yaml":        {Data: []byte("name: Not Loaded\n")},
+	}
+	g, err := loadFS(fsys, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Collections["entities"]) != 1 {
+		t.Fatalf("expected only the non-dotfile record loaded, got %+v", g.Collections["entities"])
+	}
+	if _, ok := g.Collections["entities"]["alice"]; !ok {
+		t.Fatalf("expected alice to load, got %+v", g.Collections["entities"])
+	}
+}
+
 // duplicateEntryFS wraps an fstest.MapFS and duplicates the first directory
 // entry any ReadDir call for exactly its dupDir returns. A real filesystem
 // (or fstest.MapFS on its own) can never produce two directory entries with

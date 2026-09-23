@@ -830,7 +830,7 @@ Existing facts get **no default `truth`**. Mechanical steps are deterministic re
 - The five chapters get `outline.yaml` and lose `number`. The scene `secret-revelation` becomes beat `secret-revelation` in `chapter-12`, depicting `secret-revealed` with `pov: alice`. Every other event gets a beat in its chapter, and `ledger-hidden`'s beat in `chapter-07` gets `frame: flashback`.
 - `secret-revealed` loses `chapter_id`, `order`, `physical` and `scene_id`, and keeps `plotline_ids: [hidden-truth]`. Every event's `world_at` becomes `when`.
 - `bob-death` (canonical `dies`) becomes `exists: {until: bob-death}` on `bob`. The statuses `alive`, `dead` and `intact` are replaced by `canonical`, as the answer for this sample.
-- `alice-learns-secret` becomes `{who: alice, stance: knows, from: secret-revealed, status: canonical, source: chapter-12}`, and beat `secret-revelation` reveals the fact. The fact `alice-knows-secret` itself is rewritten into a proposition about `secret42` with `truth`, as the answer for this sample.
+- `alice-learns-secret` becomes `{who: alice, stance: knows, from: secret-revealed, status: canonical, source: chapter-12}`, and beat `secret-revelation` reveals the fact. The fact `alice-knows-secret` itself is rewritten, as the answer for this sample, to state the secret: it keeps its ID, gets `subject_id: secret42` and `truth: true`, and its predicate and value are chosen when the sample is migrated.
 - `plotlines/hidden-truth`'s `revealed_in_chapter_id: chapter-12` becomes `reveals` on beat `secret-revelation`, as the answer for this sample.
 
 ## Dependencies
@@ -865,7 +865,7 @@ Also out of scope for this spec:
 
 ## Acceptance Criteria
 
-Each criterion is written to be checked by the `storygrapher` Go binary's tests, using fixtures built from the Famine's Castle and Ashes records quoted in this spec.
+Each criterion is stated as observable behaviour of the `storygrapher` CLI (its commands, findings and exit codes), so that the binary's tests can check it with fixtures built from the Famine's Castle and Ashes records quoted in this spec. Unless a criterion names another command, "when validation runs" means `storygrapher validate`.
 
 ### AC: events-are-world-only
 
@@ -873,15 +873,15 @@ Given an event with no `chapter_id` and no `order`, when `storygrapher validate`
 
 ### AC: first-shown-in-and-undepicted-events
 
-Given the after-form of Chapter 1, when events are loaded, then "first shown in" for `older-boy-passes-sugar-cube` is `01-arrival`, derived from beat `sugar-cube-memory`, and it is not read from any stored field. Given an event with `chapter_id: 03-first-meals` depicted only by a beat in `01-arrival`, then "first shown in" is `01-arrival`. Given an event that no beat depicts, then `event_not_depicted` (warning) is reported and no error is reported for it. Given an event depicted only by a `placement: undecided` beat, then it has no "first shown in" and `event_not_depicted` is not reported.
+Given the after-form of Chapter 1, when events are loaded, then "first shown in" for `older-boy-passes-sugar-cube` is `01-arrival`, derived from beat `the-departing-boys-sugar-cube`, and it is not read from any stored field. Given an event with `chapter_id: 03-first-meals` depicted only by a beat in `01-arrival`, then "first shown in" is `01-arrival`. Given an event that no beat depicts, then `event_not_depicted` (warning) is reported and no error is reported for it. Given an event depicted only by a `placement: undecided` beat, then it has no "first shown in" and `event_not_depicted` is not reported.
 
 ### AC: beats-ordered-by-position
 
-Given the after-form of `chapters/01-arrival`, when the beats are loaded, then their narrative order is `office-welcome`, `crossing-memory`, `sugar-cube-memory`, `wrong-ticket`, and no `order` field exists on any beat or event. Swapping two list entries (and their headings) changes the order with no other edit.
+Given the after-form of `chapters/01-arrival`, when the beats are loaded, then their narrative order is `private-welcome-in-the-directors-office`, `the-crossing`, `the-departing-boys-sugar-cube`, `the-wrong-first-ticket`, and no `order` field exists on any beat or event. Swapping two list entries (and their headings) changes the order with no other edit.
 
 ### AC: beat-heading-match
 
-Given a chapter whose `beats:` list declares a beat with no `{#id}` heading, or a `{#id}` heading with no declared beat, or two headings for one beat, when validation runs, then `beat_heading_mismatch` is reported with the chapter and beat ID.
+Given a chapter whose `beats:` list declares a beat with no `{#id}` heading, or a `{#id}` heading with no declared beat, or two headings for one beat, when validation runs, then `beat_heading_mismatch` is reported with the chapter and beat ID. A `{#id}` heading inside a fenced code block is not a beat heading.
 
 ### AC: undecided-placement
 
@@ -889,7 +889,7 @@ Given `chapters/03-first-meals` with the director beat marked `placement: undeci
 
 ### AC: outline-is-chapter-order
 
-Given `outline.yaml` and a chapter that is missing from it, listed twice, or listed but not present, when validation runs, then `outline_mismatch` is reported. Given a chapter with `number`, then `legacy_field` is reported, and the value does not affect narrative order.
+Given `outline.yaml` and a chapter that is missing from it, listed twice, or listed but not present, when validation runs, then `outline_mismatch` is reported. Given chapters and no `outline.yaml`, then one `outline_mismatch` names the missing file. Given a chapter with `number`, then `legacy_field` is reported, and the value does not affect narrative order.
 
 ### AC: narrating-and-depicted-time
 
@@ -901,15 +901,15 @@ Given the v0.2 profile definitions, then they declare no `scenes` collection. Gi
 
 ### AC: truth-values
 
-Given a fact with no `truth`, when validation runs, then `missing_truth` (error) is reported. Given a fact whose `truth` is outside `true | false | undecided | ambiguous`, then an error is reported. Given `facts/no-physical-forcing` with `truth: undecided`, then `undecided_truth` lists it in the open-decision list next to open questions. No loader assigns a default `truth`.
+Given a fact with no `truth`, when validation runs, then `missing_truth` (error) is reported. Given a fact whose `truth` is outside `true | false | undecided | ambiguous`, then `invalid_truth` (error) is reported; `truth: true` and `truth: 'true'` are both accepted. Given `facts/no-physical-forcing` with `truth: undecided`, then `undecided_truth` (info) is reported for it. No loader assigns a default `truth`.
 
 ### AC: stance-vocabulary-and-holders
 
-Given a `held_by` entry whose stance is outside the seven stances, or whose `who` resolves to neither an entity nor `reader`, or whose `from`/`until` is not an event (a beat for `reader`), when validation runs, then an error is reported. A provably inverted stance window is `invalid_temporal_range`; an unknown order is not an error.
+Given a `held_by` entry whose stance is outside the seven stances, then `invalid_stance` is reported. Given a `who` that resolves to neither a record in the entity tree nor `reader`, or a character bound that is not an event, or a reader bound that is not a beat, then `unknown_reference` is reported. Given an entry with `status: proposed` and a `source` on a `canonical` fact, then no finding is reported, and its effective status is `proposed`; with no `status`, its effective status is the fact's. An entry with effective status `rejected` takes part in no rule. A provably inverted stance window is `invalid_temporal_range`; an unknown order is not an error.
 
 ### AC: missing-stance-is-not-recorded
 
-Given `facts/button-meaning` with no entry for `close-friend`, when the stances of `close-friend` are evaluated, then the result is "not recorded", not `unaware`, and no validator rule treats the absence as a constraint.
+Given `facts/button-meaning` with no entry for `close-friend`, and an event in which `close-friend` acts on the button's meaning, when validation runs, then no finding is reported for `close-friend`, and `storygrapher knowledge close-friend --at-world-event E` returns no entry for `button-meaning`: a missing stance is "not recorded", not `unaware`.
 
 ### AC: unaware-is-enforced
 
@@ -917,15 +917,15 @@ Given `facts/button-meaning` with `director: unaware`, when an entry `{who: dire
 
 ### AC: knowing-requires-settled-truth
 
-Given a `knows` stance on a `truth: false` fact, then `knows_false_fact` (error) is reported. On a `truth: ambiguous` fact, `knows_unsettled_fact` (error) is reported. On a `truth: undecided` fact, `knows_unsettled_fact` (warning) is reported.
+Given a `knows` stance on a `truth: false` fact, then `knows_false_fact` (error) is reported. On a `truth: ambiguous` fact, `knows_unsettled_fact` (error) is reported. On a `truth: undecided` fact, `knows_unsettled_fact` (warning) is reported. Given a fact with `from_event_id: F` and a character's `knows` from an event provably before F, then `knows_before_fact` (error) is reported; the same window with `believes`, or a `knows` window that runs past the fact's `until_event_id`, is not reported.
 
 ### AC: derived-reader-and-beliefs
 
-Given the Chapter 22 beat revealing `sister-enrolled`, when reader visibility is computed at any chapter before `22-sister-reveal`, then the fact is hidden, and from that beat on it is visible. Given a `believes` stance on a `truth: false` fact, then it is classified as a mistaken belief without any stored field saying so.
+Given the Chapter 22 beat revealing `sister-enrolled`, when `storygrapher context sister --at-chapter C` runs for any chapter C before `22-sister-reveal`, then the fact is not in the output, and for `22-sister-reveal` and later it is. Given a beat that reveals a `truth: false` fact, then the reader's derived stance is `believes` and no `knows_false_fact` is reported. Given a hand-written `{who: reader, stance: disbelieves, from: B1, until: B2}` on a `truth: true` fact revealed at B1, then no `conflicting_stances` is reported with the derived `knows`, and the hand-written stance applies from B1 until B2. Two overlapping hand-written reader stances `believes` and `disbelieves` give `conflicting_stances`. Given a `believes` stance on a `truth: false` fact, then `storygrapher knowledge` reports it with stance `believes`, and no stored field marks it as mistaken.
 
 ### AC: one-status-vocabulary
 
-Given a record in any collection with `status` of `idea`, `proposed`, `accepted`, `canonical`, `rejected` or `superseded` (with `superseded_by`), when validation runs, then no status finding is reported; in particular `rejected` is accepted on events and facts. Given `planned`, `candidate`, `disputed`, `deprecated` or a question's `status: open`, then `legacy_status` is reported with its migration hint. Given `superseded` without `superseded_by`, an error is reported.
+Given a record in any collection with `status` of `idea`, `proposed`, `accepted`, `canonical`, `rejected` or `superseded` (with `superseded_by`), when validation runs, then no status finding is reported; in particular `rejected` is accepted on events and facts. Given `planned`, `candidate`, `disputed`, `deprecated` or a question's `status: open`, then `legacy_status` is reported with its migration hint. Given `superseded` without `superseded_by`, or `superseded_by` on a record that is not `superseded`, then `invalid_superseded_by` is reported. Given `status: alive` on an entity, then `legacy_status` is reported; given `status: happy`, then `invalid_status`.
 
 ### AC: question-state-and-provisional
 
@@ -949,7 +949,7 @@ Given a story, when `storygrapher validate` runs, then it reports per-collection
 
 ### AC: profile-drift
 
-Given Famine's Castle's plotline definition, which drops the profile foreign keys on `entity_ids`, `chapter_ids` and `event_ids`, when validation runs, then `profile_weakened` is reported for each such field. With an explicit per-field opt-out with a reason, that field is not reported. The dangling `no-such-event` case no longer yields a silent `[]`.
+Given Famine's Castle's plotline definition at `870776b`, which drops the profile foreign keys on `entity_ids`, `chapter_ids` and `event_ids`, when validation runs, then `profile_weakened` is reported for each such field. With an entry for that field in `storygrapher.yaml`'s `profile_opt_outs`, with a reason, that field is not reported; an entry without a reason is `type_mismatch`. The dangling `no-such-event` case no longer yields a silent `[]`.
 
 ### AC: not-found-and-ambiguous
 
@@ -961,7 +961,7 @@ Given an external `ingitdb` binary older than the declared minimum, when `storyg
 
 ### AC: nested-entity-folders
 
-Given `entities/protagonist/documents/pupil-file/README.md` and a declared `documents` sub-collection, when the story loads, then `pupil-file` is a `documents` record whose parent is `entities/protagonist`, and `events/director-records-first-refusal` with `pupil_file_id: pupil-file` resolves. Moving the folder to `entities/director/documents/pupil-file` changes the derived parent and requires no edit to any reference.
+Given `entities/protagonist/documents/cian-byrne/README.md` with `pupil_id: protagonist` and a declared `documents` sub-collection, when the story loads, then `cian-byrne` is a record in the entity tree whose owner is `entities/protagonist`. `events/director-records-first-refusal` with `pupil_file_id: cian-byrne` and `foreign_key: entities` resolves. `[[cian-byrne]]` and `[[entities/cian-byrne]]` resolve; `[[documents/cian-byrne]]` is `unknown_reference` with candidate `entities/cian-byrne`. Moving the folder to `entities/director/documents/cian-byrne` changes the derived owner, leaves `pupil_id: protagonist` unchanged, and requires no edit to any reference.
 
 ### AC: attached-files-are-not-records
 
@@ -969,11 +969,11 @@ Given an image and a `notes.md` directly inside `entities/castle/`, when validat
 
 ### AC: one-parent-and-story-wide-ids
 
-Given two items with the same ID anywhere in the `entities` tree (for example `entities/castle/places/x` and `entities/island/places/x`, or a top-level entity and a nested one), when validation runs, then `duplicate_id` (error) is reported with both locations.
+Given two items with the same ID anywhere in the `entities` tree (for example `entities/castle/places/x` and `entities/island/places/x`, or a top-level entity and a nested one), when validation runs, then `duplicate_id` (error) is reported with both locations. Given a record or beat with the ID `reader`, or a story collection named `beats`, then `reserved_id` (error) is reported.
 
 ### AC: undeclared-subcollection
 
-Given `entities/protagonist/document/pupil-file/README.md` with no `document` sub-collection declared at that level, when validation runs, then `undeclared_subcollection` (warning) is reported. Given a declared sub-collection directory whose item folders load zero records, then `empty_collection` is reported.
+Given `entities/protagonist/document/cian-byrne/README.md` with no `document` sub-collection declared at that level, when validation runs, then `undeclared_subcollection` (warning) is reported. Given a declared sub-collection directory whose item folders load zero records, then `empty_collection` is reported.
 
 ### AC: partial-and-relative-time
 
@@ -985,31 +985,47 @@ Given A `after` B and B `after` A, then `chronology_cycle` is reported. Given A 
 
 ### AC: lifespans
 
-Given `hold-the-line-button` with `exists: {from: button-ritual-created}` and `button-ritual-created` `after: [arrival]`, when the button is added as an `object` participant of `older-boy-passes-sugar-cube` (`before: [arrival]`), then `outside_lifespan` is reported. As a participant of `button-ritual-created` itself, it is not reported. Where the comparison is `unknown`, it is not reported.
+Given `hold-the-line-button` with `exists: {from: button-ritual-created}` and `button-ritual-created` `after: [arrival]`, when the button is added as an `object` participant of `older-boy-passes-sugar-cube` (`before: [arrival]`), then `outside_lifespan` is reported as a warning while `button-ritual-created` is `proposed`, and as an error when it is `accepted` or `canonical`. When `button-ritual-created` is `rejected`, it is not reported. As a participant of `button-ritual-created` itself, it is not reported. Where the comparison is `unknown`, it is not reported. As a `patient` or `mentioned` participant, it is not reported.
+
+### AC: beat-lifespans
+
+Given a beat with `uses: [hold-the-line-button]` and `depicts: [older-boy-passes-sugar-cube]`, with `button-ritual-created` accepted, then `outside_lifespan` (error) is reported on the beat. Given a beat whose `pov` has `exists: {until: D}` with D canonical, and that depicts an event provably after D, then it is reported, including when the beat is a `flashback`. Given the same beat with `frame: dream`, then it is not reported. A beat with no `depicts` is not checked.
 
 ### AC: frames-and-lifespans
 
-Given an event outside a participant's lifespan that is depicted only by a `dream` beat, then no `outside_lifespan` is reported. Given the same event depicted by a `flashback` beat, then it is reported.
+Given an event outside a participant's lifespan that is depicted only by a `dream` beat, then no `outside_lifespan` is reported. Given the same event depicted by a `flashback` beat, or by one `dream` beat and one `ordinary` beat, then it is reported.
 
 ### AC: death-and-destruction-parity
 
-Given the Ashes sample migrated by the mechanical S-2 step, when validation runs, then every case the v0.1 tests cover for `character_action_after_death` and `object_used_after_destruction` yields `outside_lifespan` or no finding exactly as before. This includes a flashback after death (reported), a proposed death (not reported) and a proposed restoration that does not repair a destroyed object (reported). Every post-death event in those tests is `physical: true`. v0.2 deliberately also reports a non-physical act by a dead `agent`; a reference to a dead character uses the role `mentioned`.
+Given the Ashes sample migrated by the mechanical S-2 step, when validation runs, then every case the v0.1 tests cover for `character_action_after_death` and `object_used_after_destruction` yields `outside_lifespan` (error) or no finding exactly as before. This includes a flashback after death (reported), a proposed death (not converted by `migrate`, so not reported) and a proposed restoration that does not repair a destroyed object (reported). Every post-death event in those tests is `physical: true`. v0.2 deliberately also reports a non-physical act by a dead `agent`; a reference to a dead character uses the role `mentioned`. If the author later makes the proposed death a lifespan bound, the post-death event is reported as a warning.
 
 ### AC: physical-retired
 
 Given events with and without `physical`, when validation runs, then an absent `physical` is never reported, a present one is `legacy_field` (error), and the verbs `dies`, `destroyed`, `uses`, `takes`, `restored` and `replaced` change no finding.
 
+### AC: v02-profile
+
+Given a story whose collection definitions are the v0.2 profile, when a record has a value of the wrong type or shape for a column in the [profile tables](#the-v02-profile), then `type_mismatch` (error) is reported with the record and field. Examples: `value: false` unquoted on a fact, `held_by` as a map instead of a list, a `held_by` entry without `stance`, a beat object with an unknown key or without `id`, and `exists` with a key other than `from` and `until`. Given a required profile column that is missing, then `missing_required_field` is reported. Given every after-form in [Before and after](#before-and-after-six-famines-castle-records), then none of them has a type or shape finding.
+
+### AC: reserved-legacy-names
+
+Given a story whose events definition declares `order` and `chapter_id` as ordinary columns, when an event stores them, then `legacy_field` is still reported for each value and for each column on the definition file. Given a story column that is not in the legacy table (for example `pupil_file_id`), then it is a legitimate extension and produces no finding.
+
 ### AC: one-shot-migration
 
-Given a copy of Famine's Castle at a v0.1 revision, when `storygrapher migrate --dry-run` runs, then nothing is written, and it reports the mechanical changes and the author-judgement items. When `storygrapher migrate` runs, then every mechanical step is applied, every remaining item is listed with its record, field and question (including each fact without `truth`), and it exits non-zero. A `deprecated` record with a `superseded_by` value becomes `superseded`; one without it is listed for the author to choose `rejected` or `superseded`. A second run changes no file. After the listed items are answered, `storygrapher validate` reports no `legacy_field`, `legacy_collection` or `legacy_status` finding.
+Given a copy of Famine's Castle at `870776b`, when `storygrapher migrate --dry-run` runs, then nothing is written, and it reports the mechanical changes and the author-judgement items. When `storygrapher migrate` runs, then every mechanical step is applied, including the rewrite of each profile collection's `.collection/definition.yaml` to the v0.2 profile, and every remaining item is listed with its record, field and question. The items include each fact without `truth`, each `revealed_in_chapter_id` (never assigned to a beat by `migrate`), each profile foreign key the story weakened, the J3 sugar-cube identity, and `past-food-vomiting`. `migrate` exits non-zero. Each item's v0.1 value is still in place, so `storygrapher validate` still reports it. A `deprecated` record with a `superseded_by` value becomes `superseded`; one without it is listed for the author to choose `rejected` or `superseded`. A second run changes no file. After the listed items are answered, `storygrapher validate` reports no `legacy_field`, `legacy_collection`, `legacy_status` or `missing_required_field` finding.
 
 ### AC: v01-layout-rejected
 
-Given the Ashes sample in its v0.1 `data/$records` layout, when `storygrapher validate` runs, then it fails and names `storygrapher migrate`; no v0.1 loader path exists. Given the migrated Ashes sample, then it loads.
+Given the Ashes sample in its v0.1 `data/$records` layout, when `storygrapher validate` or any read command runs, then it fails, exits 2 and names `storygrapher migrate`. When `storygrapher migrate` runs on the same tree, then it reads the v0.1 layout and writes the item-folder layout, and the result loads in `storygrapher validate` once the Ashes items listed in [Migration](#migration) are answered.
+
+### AC: existing-commands
+
+Given the migrated Ashes sample, when `storygrapher context secret42 --at-chapter chapter-09` runs, then `alice-knows-secret` is not in the output, and with `--at-chapter chapter-12` it is, through beat `secret-revelation`. When `storygrapher knowledge alice --at-world-event ledger-found` runs, then the `held_by` entry from `secret-revealed` has state `not_yet_known`, and at `alliance-renewed` it has state `known`.
 
 ### AC: famines-castle-after-forms
 
-Given a fixture made of the six after-forms in [Before and after](#before-and-after-six-famines-castle-records), together with the records they reference in v0.2 form, an `outline.yaml`, and a `{#id}` heading for each declared beat, when validation runs, then there are no errors, and the only findings are `undecided_truth` for `no-physical-forcing`, `id_collision` entries, and `event_not_depicted` for referenced events whose depicting chapters are not in the fixture (such as `button-ritual-created`).
+Given a fixture made of the six after-forms in [Before and after](#before-and-after-six-famines-castle-records), together with the records they reference in v0.2 form, the v0.2 profile definitions (plus `artifacts.food`), an `outline.yaml`, and a `{#id}` heading for each declared beat, when validation runs, then there are no errors. The only findings are `undecided_truth` for `no-physical-forcing`, `id_collision` entries, and `event_not_depicted` for referenced events whose depicting chapters are not in the fixture (such as `button-ritual-created`).
 
 ## Open Questions
 

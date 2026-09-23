@@ -215,10 +215,12 @@ Spec author's detail:
 
 ### M5. One authoritative validator; unambiguous IDs; loud failures
 
-- `storygrapher validate` is the single integrity verdict. It checks types, required fields, foreign keys and story rules from the collection definitions. It does not rely on a separate `ingitdb validate` for any of these.
+Spec author's detail, except where a decision is quoted:
+
+- `storygrapher validate` is the single integrity verdict. It checks types, required fields, foreign keys and story rules against the story's collection definitions and the [v0.2 profile](#the-v02-profile). It does not rely on a separate `ingitdb validate` for any of these. Where the two disagree (for example on a `foreign_key: entities` that matches a nested record), `storygrapher validate` is the verdict.
 - It reports the number of records loaded per collection. A collection whose directory holds item folders but loads zero records is `empty_collection` (error).
-- Whenever `storygrapher` invokes an external `ingitdb` binary, it first checks the binary's version against a declared minimum and fails with `ingitdb_version_too_old`. When it links inGitDB's loader as a library, `storygrapher version` reports the linked module version.
-- It compares the story's collection definitions with the profile. A profile foreign key or column that has been removed or weakened is `profile_weakened` (warning). A story can opt out per field, with a reason, in its StoryGrapher settings. An opted-out field is not reported.
+- Whenever `storygrapher` invokes an external `ingitdb` binary, it first checks the binary's version against a declared minimum and fails with `ingitdb_version_too_old`. `storygrapher version` reports the inGitDB version it reads records with, however that version is supplied.
+- It compares the story's collection definitions with the profile. A profile foreign key or column that has been removed or weakened is `profile_weakened` (warning). A story can opt out per field in `storygrapher.yaml` at the story root, as `profile_opt_outs: [{collection, field, reason}]`; `reason` is required. An opted-out field is not reported.
 - **ID scope. Decided (founder, 2026-09-23, decision 5),** "Type the clashing ones": IDs unique per collection; bare `[[id]]` must be unique across the story; clashing IDs must be typed (`[[questions/protagonist]]`); validator lists clashes; no forced renames.
 
   **Decided (founder, 2026-09-23, decision 10),** "Yes: unique across the tree": "No two things anywhere under entities/ (at any depth) share a folder name, so [[kelleher-office]] always finds one place even after moving folders. Clashes with other collections stay allowed and use typed links. No renames needed today."
@@ -228,7 +230,7 @@ Spec author's detail:
 
 ### Entity folders: nested sub-collections replace category collections
 
-**Decided (founder, 2026-09-23, decision 6),** "Nested folders": "entities/<id>/ holds README, attached files, and declared sub-collections (documents/, places/, …). artifacts/food and artifacts/pupil-files move into their owners; one-parent rule; IDs unique story-wide." In the founder's words before choosing: "Can it be nested dirs/folders entity + artefacts? So a folder can contain other folders and some artefacts".
+**Decided (founder, 2026-09-23, decision 6),** "Nested folders": "entities/&lt;id&gt;/ holds README, attached files, and declared sub-collections (documents/, places/, …). artifacts/food and artifacts/pupil-files move into their owners; one-parent rule; IDs unique story-wide." In the founder's words before choosing: "Can it be nested dirs/folders entity + artefacts? So a folder can contain other folders and some artefacts".
 
 **Decided (founder, 2026-09-23, decision 21),** "Under the food economy": "entities/food-economy/foods/cheesecake etc. The ticket system owns the dishes it rations. The sugar cube stays a separate question (J3: is it the same thing as the cube Cian receives?)."
 
@@ -244,34 +246,46 @@ Rules:
 
 - **Links by ID, never by path.** A reference names the child's ID, or its typed form, and never its folder path. Moving an item to another parent changes no reference.
 - **One parent per item.** Every item has exactly one folder. A thing with several owners picks one home, and the others link to it by ID.
-- **The parent is derived from the folder.** A child's owner is its parent folder, so a field that restates the owner (for example the pupil file's `pupil_id`) is dropped.
+- **The folder parent is the owner, and nothing more.** A child's owner is derived from its parent folder and is never stored. A field that says something else about the child keeps its meaning. For example, the pupil file's `pupil_id` names whose file it is, and it stays a field: moving the file to another owner's folder does not change whose file it is.
 - **IDs unique across the tree (decision 10).** Two items anywhere under `entities/` with the same ID is `duplicate_id` (error), whatever their depth. An ID in the entity tree may still clash with an ID in another top-level collection; that clash follows decision 5 and uses typed links.
-- Proposed by the spec author: a sub-directory of an item folder that contains item folders with `README.md` front matter, but that matches no declared sub-collection at that level, is `undeclared_subcollection` (warning). This keeps a misspelt `document/` from silently passing as attached files. `empty_collection` also applies to a declared sub-collection directory that holds item folders but loads zero records.
+- A sub-directory of an item folder that contains item folders with `README.md` front matter, but that matches no declared sub-collection at that level, is `undeclared_subcollection` (warning). This keeps a misspelt `document/` from silently passing as attached files. `empty_collection` also applies to a declared sub-collection directory that holds item folders but loads zero records.
 - Schema-driven extension is preserved. A story may still declare other top-level collections. The profile and the skill steer categories into sub-collections.
 
-Famine's Castle, proposed migration:
+#### References in the entity tree
+
+- The **entity tree** is every record under `entities/`: the top-level entity records and the records of every declared sub-collection, at any depth.
+- A column declared with `foreign_key: entities`, in any collection, matches any record in the entity tree. A sub-collection is not a foreign-key target of its own; a column that should point at a pupil file declares `foreign_key: entities`. A definition whose `foreign_key` names a collection that does not exist, including a sub-collection name such as `documents`, is reported as `unknown_reference` on the definition file and column.
+- A record in the entity tree is addressed by its bare ID or by `entities/<id>`, never by its folder path or its sub-collection. `[[entities/cian-byrne]]` is valid. `[[documents/cian-byrne]]` and `[[entities/protagonist/documents/cian-byrne]]` are `unknown_reference`, with candidate `entities/cian-byrne`.
+- **Field-typed references.** A reference field whose definition or profile entry names exactly one target (for example `subject_id` → the entity tree, `depicts` → events) is typed by that declaration. Its bare value is never ambiguous, even when the ID clashes with another collection. The bare-uniqueness rule of decision 5 applies to inline links, to polymorphic fields (`reveals`, `uses`) and to IDs given on the command line.
+- Beats take part in resolution as the virtual collection `beats`. Beat IDs are unique among beats, and the typed form is `beats/<id>` (`[[beats/crossing-memory]]`).
+- **Reserved IDs.** `reader` is the reserved holder in `held_by`. A record with the ID `reader` in any collection, or a beat with that ID, is `reserved_id` (error). A story collection named `beats` is also `reserved_id`.
+
+#### Famine's Castle, proposed migration
 
 ```text
 entities/
   .collection/subcollections/
-    documents/definition.yaml       # from artifacts/pupil-files/.collection/definition.yaml, minus pupil_id
-    places/definition.yaml
+    documents/definition.yaml       # from artifacts/pupil-files/.collection/definition.yaml, unchanged
+    foods/definition.yaml           # from artifacts/food/.collection/definition.yaml, minus revealed_in_chapter_id
   protagonist/
     README.md
     documents/
-      pupil-file/README.md           # was artifacts/pupil-files/cian-byrne
-  castle/
+      cian-byrne/README.md          # was artifacts/pupil-files/cian-byrne; keeps pupil_id: protagonist
+  food-economy/
     README.md
-    places/
-      alumni-gallery/README.md       # was entities/alumni-gallery (author to confirm: the records say "The school visibly celebrates successful alumni")
+    foods/
+      cheesecake/README.md          # was artifacts/food/cheesecake (decision 21)
+      fish-pie/README.md            # was artifacts/food/fish-pie
+      mashed-potato/README.md       # was artifacts/food/mashed-potato
   sugar-cube/
-    README.md                        # ONE entity: entities/sugar-cube merged with artifacts/food/sugar-cube
+    README.md                       # unchanged; artifacts/food/sugar-cube waits for J3
 ```
 
-- `events/director-records-first-refusal` keeps `pupil_file_id`. Its value becomes `pupil-file`, and its foreign key names the `documents` sub-collection.
-- The sugar-cube merge is presented as the proposed migration, but whether the two records are one thing stays the author's call (story report J3). The merged record takes the food record's `content`, drops `related_entity_id`, and turns `revealed_in_chapter_id: 01-arrival` into `reveals` on beat `sugar-cube-memory`.
-- `cheesecake`, `fish-pie` and `mashed-potato` have no single natural owner. The proposal is to make them top-level entities (*author judgement*: their `kind`, or a home under an owner such as `food-economy`).
-- The next pupil file needs its own story-wide ID, because `pupil-file` is taken.
+- `cian-byrne` keeps its ID, which clashes with nothing. `events/director-records-first-refusal` keeps `pupil_file_id: cian-byrne`; only the column's `foreign_key` changes, from `artifacts.pupilfiles` to `entities`. `pupil_id: protagonist` stays a field.
+- Placing the pupil file under `protagonist` is the spec author's proposal: the pupil is the natural owner. Decision 6 says only that the pupil files "move into their owners".
+- The food items move under `food-economy`, per decision 21. Their `revealed_in_chapter_id` values become an author item: which beat reveals each one (see [Migration](#migration)).
+- **The sugar cube (J3) is an author item.** Decision 21 keeps it "a separate question". The migration moves nothing for it and lists it. If the author answers "the same thing", the two records merge into `entities/sugar-cube`. If the answer is "distinct", one of the two records must be renamed before `artifacts/food/sugar-cube` can move under `food-economy/foods/`, because both IDs would sit in the entity tree (`duplicate_id`). Until then, `artifacts/food` stays a story-declared collection holding one record.
+- `alumni-gallery` stays a top-level entity. Where it belongs, if anywhere, is an author item: its record does not say who owns it.
 
 ### S-1. Partial and relative world time
 
@@ -293,31 +307,191 @@ entities/
 - **Roles.** The rule reads `participants: [{who, role}]` (the review's S-3 shape: `agent`, `patient`, `object`, `present`, `mentioned`, with free extension; unknown roles are not checked). For an event without `participants`, the legacy fields map as follows: `actor_id` → `agent`, `participant_ids` → `present`, and `target_id` → `object` when the target's `kind` is `object`, otherwise `patient`. Replacing `actor_id`/`target_id` outright is review S-3 and out of scope.
 - `physical` is `legacy_field` (error); the migration removes it. The verbs `dies`, `destroyed`, `uses`, `takes`, `restored` and `replaced` carry no rule semantics. `action` stays free text.
 
+### The v0.2 profile
+
+The profile is the set of collection definitions that StoryGrapher ships in `templates/story/` and checks every story against (M5). The tables below are the spec author's proposal. They list every column of the v0.2 profile, including the v0.1 columns that stay.
+
+Notation:
+
+- **Type** is the inGitDB column type written in `definition.yaml` (`string`, `int`, `bool`, `date`, `any`). For an `any` column, the **Shape** column says what `storygrapher validate` checks itself. A value of the wrong type or shape is `type_mismatch` (error).
+- **Target** is the collection a reference must resolve to. "Entity tree" means any record under `entities/` at any depth (see [References in the entity tree](#references-in-the-entity-tree)). "Any" means a polymorphic reference: a bare ID unique across the story, or a typed `collection/id`, `entities/id` or `beats/id`.
+- `status` in every table uses the M3 vocabulary. `superseded_by` resolves to a record in the same collection. `provisional` is a list of field names in the same record.
+- A **World time** value is a `when` string ([S-1](#s-1-partial-and-relative-world-time)). An **Event bound** is an event ID. A **Relative time** list holds event IDs or `{event, gap}` objects.
+
+**entities** (every record in the entity tree; a sub-collection definition may add columns and may make `kind` and `name` optional)
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `kind` | string | yes | | |
+| `name` | string | yes | | |
+| `status` | string | yes | M3 status | |
+| `aliases` | any | no | list of strings | |
+| `born` | date | no | full ISO date, as in v0.1; not read by any rule | |
+| `exists` | any | no | a window `{from?, until?}` or a list of windows | `from`, `until`: events |
+| `superseded_by` | string | no | | entity tree |
+| `provisional` | any | no | list of field names | |
+| `content` | string | no | Markdown body | |
+
+**chapters**
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `title` | string | yes | | |
+| `status` | string | no | M3 status | |
+| `beats` | any | no | list of beat objects (below) | |
+| `content` | string | no | Markdown body | |
+
+A beat object has these keys. `id` is required and every other key is optional:
+
+| Key | Shape | Target |
+| --- | --- | --- |
+| `id` | string, unique among beats, not `reader` | |
+| `depicts` | list of IDs | events |
+| `frame` | `ordinary` \| `flashback` \| `dream` \| `imagined` \| `hypothetical`; default `ordinary` | |
+| `pov` | ID | entity tree |
+| `location` | ID | entity tree |
+| `narrated_during` | ID | events |
+| `reveals` | list of references | any |
+| `uses` | list of references | any |
+| `placement` | `undecided` | |
+
+An unknown key in a beat object is `type_mismatch`.
+
+**events**
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `title` | string | yes | | |
+| `status` | string | yes | M3 status | |
+| `source` | string | yes | | |
+| `action` | string | no | free text | |
+| `actor_id` | string | no | | entity tree |
+| `target_id` | string | no | | entity tree |
+| `participant_ids` | any | no | list of IDs | entity tree |
+| `participants` | any | no | list of `{who, role}`; `role` is a string | `who`: entity tree |
+| `location` | string | no | | entity tree |
+| `when` | string | no | world time | |
+| `after`, `before` | any | no | relative-time list | events |
+| `same_day_as` | any | no | list of IDs | events |
+| `plotline_ids` | any | no | list of IDs | plotlines |
+| `source_kind`, `source_ref` | string | no | | |
+| `derived_from` | any | no | as v0.1 | |
+| `superseded_by` | string | no | | events |
+| `provisional` | any | no | list of field names | |
+| `content` | string | no | | |
+
+Stories add their own columns, such as Famine's Castle's `pupil_file_id` (`foreign_key: entities` in v0.2) and `featured_object_id`.
+
+**facts**
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `subject_id` | string | yes | | entity tree |
+| `predicate` | string | yes | | |
+| `value` | string | yes | a YAML string; `false`, `11` and dates are quoted | |
+| `truth` | any | yes | `true` \| `false` \| `undecided` \| `ambiguous`; `true` and `false` may be YAML booleans or strings | |
+| `held_by` | any | no | list of `{who, stance, from?, until?, status?, source?}` | `who`: entity tree or `reader`; `from`, `until`: events, or beats for `reader` |
+| `status` | string | yes | M3 status | |
+| `source` | string | yes | | |
+| `from_event_id`, `until_event_id` | string | no | | events |
+| `source_kind`, `source_ref` | string | no | | |
+| `derived_from` | any | no | as v0.1 | |
+| `superseded_by` | string | no | | facts |
+| `provisional` | any | no | list of field names | |
+| `content` | string | no | | |
+
+**relationships**
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `subject_id` | string | yes | | entity tree |
+| `predicate` | string | yes | | |
+| `object_id` | string | yes | | entity tree |
+| `from_event_id`, `until_event_id` | string | no | | events |
+| `status` | string | yes | M3 status | |
+| `source` | string | no | | |
+| `superseded_by` | string | no | | relationships |
+| `provisional` | any | no | list of field names | |
+
+**questions**
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `title` | string | yes | | |
+| `status` | string | yes | M3 status | |
+| `state` | string | yes | `open` \| `resolved` \| `dropped` | |
+| `related_id` | string | no | | entity tree |
+| `superseded_by` | string | no | | questions |
+| `provisional` | any | no | list of field names | |
+| `content` | string | no | | |
+
+**plotlines**
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `title` | string | yes | | |
+| `status` | string | yes | M3 status | |
+| `entity_ids` | any | no | list of IDs | entity tree |
+| `chapter_ids` | any | no | list of IDs | chapters |
+| `event_ids` | any | no | list of IDs | events |
+| `superseded_by` | string | no | | plotlines |
+| `provisional` | any | no | list of field names | |
+| `content` | string | no | | |
+
+**diagnostics** (saved diagnostics: evidence and author resolutions)
+
+| Column | Type | Required | Shape | Target |
+| --- | --- | --- | --- | --- |
+| `code` | string | yes | a v0.2 code | |
+| `severity` | string | yes | `error` \| `warning` \| `info` | |
+| `state` | string | yes | `open` \| `resolved` \| `dropped` | |
+| `status` | string | no | M3 status | |
+| `entity_id` | string | no | | entity tree |
+| `proposed_event_id`, `conflicts_with_id` | string | no | | events |
+| `beat_id`, `conflicts_with_beat_id` | string | no | | beats |
+| `rationale`, `resolution`, `content`, `category`, `rule_id`, `confidence`, `source_location` | string | no | as v0.1 | |
+| `evidence_ids` | any | no | list of references | any |
+
+A saved diagnostic with `state: resolved` and a `rationale` suppresses a matching `world_time_reversal`, as in v0.1. In v0.2 that finding is about two beats, so it matches on `beat_id` and `conflicts_with_beat_id`. No other code can be suppressed.
+
+**Files outside the collections.** `outline.yaml` at the story root holds `chapters: [chapter IDs]` (M1). `storygrapher.yaml` at the story root holds `profile_opt_outs` (M5). `storygrapher.yaml` is optional. `outline.yaml` is required once the story has a chapter (M1).
+
 ### v0.1 fields: break now, with a one-shot migration
 
 **Decided (founder, 2026-09-23, decision 11),** "Break now": "v0.2 rejects old fields immediately; ships together with a one-shot migration of Famine's Castle. Cleanest code, but any other story repo breaks on upgrade."
 
-Spec author's detail: v0.2 has no compatibility window. A v0.1-only field or collection is a validation error:
+Spec author's detail: v0.2 has no compatibility window. A v0.1-only field, collection or value is a validation error:
 
 | v0.1 construct | Diagnostic | Migration |
 | --- | --- | --- |
-| Event `chapter_id`, `order` | `legacy_field` | Removed. "First shown in" is derived from beats. |
+| Event `chapter_id`, `order` (decision 18) | `legacy_field` | Removed. "First shown in" is derived from beats. |
 | Event `frame` | `legacy_field` | Moved to the depicting beat. |
 | Event `physical` | `legacy_field` | Removed. Verb-rule events become lifespans (S-2). |
-| Event `world_at` | `legacy_field` | Rewritten to a full-precision `when`. |
+| Event `world_at` (decision 17) | `legacy_field` | Rewritten to a full-precision `when`. |
+| Event `scene_id` | `legacy_field` | Removed; the beat made from that scene depicts the event. |
 | Chapter `number` | `legacy_field` | Rewritten into `outline.yaml`. |
-| `revealed_in_chapter_id`, `revealed_in_scene_id` on any record | `legacy_field` | Beat `reveals`. |
+| `revealed_in_chapter_id`, `revealed_in_scene_id` on any record | `legacy_field` | Beat `reveals` (author item, except where a scene names the beat). |
 | `name_status` | `legacy_field` | `provisional: [name]`. |
 | `knowledge` collection | `legacy_collection` | One `held_by` entry per record. |
-| `scenes` collection | `legacy_collection` | Beats in the scene's chapter. |
+| `scenes` collection | `legacy_collection` | One beat per scene, in the scene's chapter. |
 | Status `planned`, `candidate`, `disputed`, `deprecated`; question `status: open` | `legacy_status` | M3 migration. |
+| Entity status `alive`, `dead`, `intact` (the Ashes sample's in-world states) | `legacy_status` | Lifespans plus an authorial status (S-2 and [Migration](#migration)). |
+| Diagnostic `status: open`, `status: resolved` | `legacy_status` | `state: open`, `state: resolved`. |
 
-Each finding names the record, the field and the migration step. The legacy loaders (`data/`, the `$records` default and the hard-coded `REFERENCES` table) are removed; a v0.1 layout does not load. Spec author's reading, not a founder decision: `actor_id`, `target_id` and `participant_ids` are not legacy. They stay valid v0.2 fields, read through the S-2 role mapping, because replacing them is review S-3. It is listed under [Open Questions](#open-questions) for founder review. (`world_at` is legacy by founder decision 17; see [S-1](#s-1-partial-and-relative-world-time).)
+**Reserved names.** The field names in this table are reserved in their collections, and `revealed_in_chapter_id` and `revealed_in_scene_id` in every collection. A story definition that declares one of them does not make it legitimate: the value is still `legacy_field`, and the definition's column is reported as `legacy_field` on the definition file. Any other story-declared column is a legitimate extension, as before.
+
+Each finding names the record, the field and the migration step.
+
+**No v0.1 loader in `validate`.** `storygrapher validate` and every read command load only the v0.2 item-folder layout. The v0.1 loaders (`data/`, the `$records` default and the hard-coded `REFERENCES` table) are removed from them. A story in the v0.1 `data/$records` layout does not load, and the failure names `storygrapher migrate`. `storygrapher migrate` contains the only v0.1 reader. It is read-only: it reads the v0.1 layout and writes the v0.2 layout, and it is never used by `validate`.
+
+**Participant fields.** Spec author's reading, not a founder decision: `actor_id`, `target_id` and `participant_ids` are not legacy. They stay valid v0.2 fields, read through the S-2 role mapping, because replacing them is review S-3. It is listed under [Open Questions](#open-questions).
 
 **Migration command.** Decision 11 names "a one-shot migration of Famine's Castle". Making that migration a general `storygrapher migrate` command, usable on any v0.1 story, is the spec author's proposal. It follows the coordinator's brief and is listed under [Open Questions](#open-questions). The command converts a v0.1 story to v0.2 in one run:
 
 - It applies every mechanical step in [Migration](#migration) to the working tree, so the result is reviewed as an ordinary Git diff. It never commits.
 - It lists every author-judgement item it cannot decide (record, field and question), and never guesses one. Examples: a fact with no `truth` (to classify as `true`, `false`, `undecided`, `ambiguous`, or a claim by someone, per decision 12), a `disputed` status, a flashback with no `narrated_during`.
+- It rewrites each profile collection's `.collection/definition.yaml` to the [v0.2 profile](#the-v02-profile). Legacy columns are removed, v0.2 columns are added with the profile's type, required flag and target, and columns the story added are kept unchanged. A profile foreign key that the story had removed or weakened is not restored: that choice is an author item (restore it or opt out).
+- An author item leaves its v0.1 value in place. `storygrapher validate` and a second `migrate` run keep reporting it until the author answers it.
 - `--dry-run` reports the same changes and items and writes nothing. A second run on migrated output changes nothing.
 - It exits non-zero while author-judgement items remain. After the author resolves them, `storygrapher validate` reports no `legacy_*` finding.
 

@@ -194,20 +194,68 @@ func mentionPathCandidates(g *Graph, collection, id string) []string {
 	}
 	add(base)
 	add(dir)
-	add(stripFirstSegment(base))
-	add(stripFirstSegment(dir))
+	// Round-3 review major regression: the previous version stripped each
+	// collection's own leading path segment unconditionally
+	// (stripFirstSegment(base)/stripFirstSegment(dir)), not only a genuine
+	// shared project prefix. For a root-level collection with the default
+	// "$records" layout (base "entities", dir "entities/$records"), that
+	// stripped "entities" itself, producing the candidate "$records/alice"
+	// — a shape every other root-level collection's own dir also produces,
+	// bringing back the cross-collection misattribution SERIOUS finding #3
+	// fixed in round 1 (a link that only mentions "chapters/$records/x"
+	// would false-match a query for entities/x). Likewise
+	// "artifacts/food" stripped to "food", so "food/cheesecake" would
+	// false-match unrelated content like "images/food/cheesecake.png".
+	// sharedCollectionPrefix only strips a leading segment every declared
+	// collection's own base dir shares (e.g. examples/ashes' "data/") —
+	// never a collection's own distinguishing first segment.
+	if shared := sharedCollectionPrefix(g); shared != "" {
+		add(stripSharedPrefix(base, shared))
+		add(stripSharedPrefix(dir, shared))
+	}
 	return out
 }
 
-// stripFirstSegment removes p's first "/"-separated path segment, or
-// returns "" when p has none to strip (a single-segment base/records dir —
-// no shared project prefix to strip).
-func stripFirstSegment(p string) string {
-	idx := strings.Index(p, "/")
-	if idx < 0 {
+// sharedCollectionPrefix returns the leading "/"-separated path segment
+// every declared collection's base dir shares, or "" when there is none —
+// a starter-template project (collections declared at the repository
+// root, e.g. "entities", "chapters": no "/" at all, hence nothing to
+// share) or a project mixing single- and multi-segment base dirs (e.g. a
+// famines-castle-like "artifacts/food" alongside a root-level "entities")
+// both correctly yield "": stripping would only be safe if it were the
+// exact same leading segment for every single collection, not just some.
+func sharedCollectionPrefix(g *Graph) string {
+	shared := ""
+	for i, collection := range sortedKeys(g.Definitions) {
+		base := g.CollectionBaseDirs[collection]
+		idx := strings.Index(base, "/")
+		if idx < 0 {
+			return "" // this collection's base dir has no segment to share
+		}
+		seg := base[:idx]
+		if i == 0 {
+			shared = seg
+			continue
+		}
+		if seg != shared {
+			return ""
+		}
+	}
+	return shared
+}
+
+// stripSharedPrefix removes exactly "shared/" from the front of p, or
+// returns "" if p does not start with it (defensive: every caller only
+// ever passes a base/records dir belonging to a collection
+// sharedCollectionPrefix already confirmed starts with shared, so this
+// should never actually fall through to "", but the fallback avoids ever
+// silently stripping the wrong, unrelated prefix).
+func stripSharedPrefix(p, shared string) string {
+	rest, ok := strings.CutPrefix(p, shared+"/")
+	if !ok {
 		return ""
 	}
-	return p[idx+1:]
+	return rest
 }
 
 // mentionsAnyPath reports whether content mentions any of paths (see

@@ -141,6 +141,38 @@ func TestDedupedCandidatesMergesSharedID(t *testing.T) {
 	}
 }
 
+// sharedCollectionPrefix returns "" as soon as it finds a collection whose
+// base dir's first segment differs from an earlier collection's (as opposed
+// to a collection with no "/" at all, which the idx<0 branch already
+// covers) — e.g. a project mixing "artifacts/food" (first segment
+// "artifacts") with "extras/misc" (first segment "extras") shares nothing,
+// so mentionPathCandidates must never strip either.
+func TestSharedCollectionPrefixReturnsEmptyWhenFirstSegmentsDiffer(t *testing.T) {
+	g := &Graph{
+		Definitions: map[string]Definition{"food": {}, "misc": {}},
+		CollectionBaseDirs: map[string]string{
+			"food": "artifacts/food",
+			"misc": "extras/misc",
+		},
+	}
+	if got := sharedCollectionPrefix(g); got != "" {
+		t.Fatalf("expected no shared prefix across mismatched first segments, got %q", got)
+	}
+}
+
+// stripSharedPrefix's !ok fallback is a defensive guard: every caller in
+// mentionPathCandidates only ever passes a base/records dir that
+// sharedCollectionPrefix already confirmed starts with "shared/", so
+// production code can never actually reach it. It is still part of the
+// function's own contract (never silently strip an unrelated prefix), so it
+// is tested directly here rather than left as an untested, structurally
+// unreachable-in-production branch.
+func TestStripSharedPrefixReturnsEmptyWhenPathDoesNotStartWithPrefix(t *testing.T) {
+	if got := stripSharedPrefix("food/cheesecake", "images"); got != "" {
+		t.Fatalf("expected empty result when path does not start with shared+\"/\", got %q", got)
+	}
+}
+
 // dedupedCandidates fills in a merged entry's display Name from a later
 // collection when the first-seen collection's record had none at all
 // (review finding minor #6's "id (name)" candidate format needs a name from

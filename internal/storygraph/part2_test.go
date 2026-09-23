@@ -414,13 +414,21 @@ func TestRefs(t *testing.T) {
 func TestRefsFaminesCastleLikeFixture(t *testing.T) {
 	root := t.TempDir()
 	project := filepath.Join(root, "story")
+	// "images" is a sibling root-level collection (base dir "images", no
+	// "/") alongside nested "artifacts.food" (base dir "artifacts/food").
+	// Its presence is what round-3 review's negative-test repro needs:
+	// sharedCollectionPrefix(g) must see it has no leading segment to
+	// share and refuse to strip anything from "artifacts/food", so the
+	// over-broad "food/cheesecake" candidate is never generated.
 	writeFile(t, filepath.Join(project, ".ingitdb", "root-collections.yaml"),
-		"entities: entities\nartifacts.food: artifacts/food\nevents: events\n")
+		"entities: entities\nartifacts.food: artifacts/food\nevents: events\nimages: images\n")
 	writeFile(t, filepath.Join(project, "entities", ".collection", "definition.yaml"),
 		"record_file:\n  records_dir: '.'\n  name: '{key}/README.md'\n  format: markdown\n  content_field: content\ncolumns:\n  name:\n    type: string\n    required: true\n  content:\n    type: string\n    required: false\n")
 	writeFile(t, filepath.Join(project, "artifacts", "food", ".collection", "definition.yaml"),
 		"record_file:\n  records_dir: '.'\n  name: '{key}/README.md'\n  format: markdown\n  content_field: content\ncolumns:\n  name:\n    type: string\n    required: true\n  content:\n    type: string\n    required: false\n")
 	writeFile(t, filepath.Join(project, "events", ".collection", "definition.yaml"),
+		"record_file:\n  records_dir: '.'\n  name: '{key}/README.md'\n  format: markdown\n  content_field: content\ncolumns:\n  title:\n    type: string\n    required: true\n  content:\n    type: string\n    required: false\n")
+	writeFile(t, filepath.Join(project, "images", ".collection", "definition.yaml"),
 		"record_file:\n  records_dir: '.'\n  name: '{key}/README.md'\n  format: markdown\n  content_field: content\ncolumns:\n  title:\n    type: string\n    required: true\n  content:\n    type: string\n    required: false\n")
 
 	writeFile(t, filepath.Join(project, "entities", "protagonist", "README.md"),
@@ -435,6 +443,13 @@ func TestRefsFaminesCastleLikeFixture(t *testing.T) {
 	// survives stripGeneratedBlocks and exercises the link-mention path).
 	writeFile(t, filepath.Join(project, "events", "cheesecake-refused", "README.md"),
 		"---\ntitle: Cheesecake refused\n---\nSee [Cheesecake](../../artifacts/food/cheesecake/README.md) for the prop.\n")
+	// Round-3 review's negative repro: an unrelated image path that
+	// happens to contain "food/cheesecake" as a substring — the exact
+	// shape the previous (buggy) stripFirstSegment(base) would have
+	// produced as artifacts.food's own candidate ("food/cheesecake"),
+	// false-matching this.
+	writeFile(t, filepath.Join(project, "images", "unrelated-photo", "README.md"),
+		"---\ntitle: Unrelated photo\n---\nSee images/food/cheesecake.png for an unrelated stock photo.\n")
 
 	g, err := Load(project)
 	if err != nil {
@@ -444,6 +459,11 @@ func TestRefsFaminesCastleLikeFixture(t *testing.T) {
 	result, err := Refs(g, "cheesecake")
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, ref := range result.References {
+		if ref.Collection == "images" {
+			t.Fatalf("did not expect images/unrelated-photo's incidental 'food/cheesecake' substring to match artifacts.food/cheesecake, got %+v", ref)
+		}
 	}
 	var sawInline, sawLink bool
 	for _, ref := range result.References {
@@ -480,6 +500,70 @@ func TestRefsFaminesCastleLikeFixture(t *testing.T) {
 	}
 	if typedByDir.ID != "cheesecake" {
 		t.Fatalf("expected the directory-typed query to resolve to the bare id, got %q", typedByDir.ID)
+	}
+}
+
+// Round-3 review's exact repro for the major regression in
+// mentionPathCandidates: a starter-template-shaped project with entities,
+// chapters and scenes all declared at the repository root, each using the
+// default "$records" records dir. The same id ("x") exists in both
+// entities and chapters. scenes/s links only to chapters' x
+// ("../../chapters/$records/x.md"), never entities'. Before the fix,
+// stripFirstSegment(dir) stripped each collection's own first path
+// segment unconditionally, so BOTH entities/$records/x and
+// chapters/$records/x reduced to the identical, collection-agnostic
+// candidate "$records/x" — a typed `refs entities/x` query would then
+// wrongly report scenes/s as a reference, because chapters' own link
+// satisfied entities' equally-generic candidate too. sharedCollectionPrefix
+// must see these three root-level collections share no leading segment at
+// all and refuse to strip anything, so entities' only candidates stay
+// "entities/x" and "entities/$records/x" — neither of which scenes/s's
+// content mentions.
+func TestRefsDoesNotCrossCollectionMisattributeRootLevelRecordsDirCandidates(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	writeFile(t, filepath.Join(project, ".ingitdb", "root-collections.yaml"),
+		"entities: entities\nchapters: chapters\nscenes: scenes\n")
+	for _, collection := range []string{"entities", "chapters", "scenes"} {
+		writeFile(t, filepath.Join(project, collection, ".collection", "definition.yaml"),
+			"record_file:\n  name: '{key}.md'\n  format: markdown\n  content_field: content\ncolumns:\n  name:\n    type: string\n    required: false\n  content:\n    type: string\n    required: false\n")
+	}
+	writeFile(t, filepath.Join(project, "entities", "$records", "x.md"),
+		"---\nname: Entity X\n---\nAn entity, also happens to share id x with a chapter.\n")
+	writeFile(t, filepath.Join(project, "chapters", "$records", "x.md"),
+		"---\nname: Chapter X\n---\nA chapter sharing id x with an entity.\n")
+	writeFile(t, filepath.Join(project, "scenes", "$records", "s.md"),
+		"---\nname: Scene S\n---\nSee [Chapter X](../../chapters/$records/x.md) for context.\n")
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entityRefs, err := Refs(g, "entities/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range entityRefs.References {
+		if ref.Collection == "scenes" && ref.RecordID == "s" {
+			t.Fatalf("did not expect scenes/s (which only links chapters/x) to be misattributed as a reference to entities/x, got %+v", entityRefs.References)
+		}
+	}
+
+	// The legitimate reference must still be found: scenes/s really does
+	// link chapters/x.
+	chapterRefs, err := Refs(g, "chapters/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, ref := range chapterRefs.References {
+		if ref.Collection == "scenes" && ref.RecordID == "s" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected scenes/s to be found as a genuine reference to chapters/x, got %+v", chapterRefs.References)
 	}
 }
 

@@ -268,12 +268,84 @@ func TestRefs(t *testing.T) {
 	}
 }
 
+// Review finding SERIOUS #3's own repro shape: a famines-castle-like
+// project where a collection's declared name ("artifacts.food", dotted,
+// per root-collections.yaml convention for nested collections) differs
+// from its actual directory ("artifacts/food", the path authors write in
+// cross-references), using item-folder ("{key}/README.md") records. Proves
+// mention paths are built from the directory, that both inline-code and
+// relative-link mentions are found, and that typed "collection/id" input
+// resolves a specific owner.
+func TestRefsFaminesCastleLikeFixture(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	writeFile(t, filepath.Join(project, ".ingitdb", "root-collections.yaml"),
+		"entities: entities\nartifacts.food: artifacts/food\nevents: events\n")
+	writeFile(t, filepath.Join(project, "entities", ".collection", "definition.yaml"),
+		"record_file:\n  records_dir: '.'\n  name: '{key}/README.md'\n  format: markdown\n  content_field: content\ncolumns:\n  name:\n    type: string\n    required: true\n  content:\n    type: string\n    required: false\n")
+	writeFile(t, filepath.Join(project, "artifacts", "food", ".collection", "definition.yaml"),
+		"record_file:\n  records_dir: '.'\n  name: '{key}/README.md'\n  format: markdown\n  content_field: content\ncolumns:\n  name:\n    type: string\n    required: true\n  content:\n    type: string\n    required: false\n")
+	writeFile(t, filepath.Join(project, "events", ".collection", "definition.yaml"),
+		"record_file:\n  records_dir: '.'\n  name: '{key}/README.md'\n  format: markdown\n  content_field: content\ncolumns:\n  title:\n    type: string\n    required: true\n  content:\n    type: string\n    required: false\n")
+
+	writeFile(t, filepath.Join(project, "entities", "protagonist", "README.md"),
+		"---\nname: Cian Byrne\n---\nThe protagonist.\n")
+	writeFile(t, filepath.Join(project, "artifacts", "food", "cheesecake", "README.md"),
+		"---\nname: Cheesecake\n---\nA ticket-two dessert.\n")
+	// Inline-code mention.
+	writeFile(t, filepath.Join(project, "events", "first-supper", "README.md"),
+		"---\ntitle: First supper\n---\nCian offers ticket 2 for `artifacts/food/cheesecake`.\n")
+	// Relative-link mention (the storygrapher:references generated-block
+	// style, but here written by hand outside any generated block so it
+	// survives stripGeneratedBlocks and exercises the link-mention path).
+	writeFile(t, filepath.Join(project, "events", "cheesecake-refused", "README.md"),
+		"---\ntitle: Cheesecake refused\n---\nSee [Cheesecake](../../artifacts/food/cheesecake/README.md) for the prop.\n")
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := Refs(g, "cheesecake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sawInline, sawLink bool
+	for _, ref := range result.References {
+		if ref.Collection == "events" && ref.RecordID == "first-supper" && ref.Field == "content" && ref.TargetCollection == "artifacts.food" {
+			sawInline = true
+		}
+		if ref.Collection == "events" && ref.RecordID == "cheesecake-refused" && ref.Field == "content" && ref.TargetCollection == "artifacts.food" {
+			sawLink = true
+		}
+	}
+	if !sawInline {
+		t.Fatalf("expected the backtick inline-code mention to be found, got %+v", result.References)
+	}
+	if !sawLink {
+		t.Fatalf("expected the relative-link mention to be found, got %+v", result.References)
+	}
+
+	// Typed "collection/id" input resolves a specific owner directly.
+	typed, err := Refs(g, "entities/protagonist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if typed.ID != "protagonist" {
+		t.Fatalf("expected typed refs to resolve to the bare id, got %q", typed.ID)
+	}
+}
+
 func TestRefsContentMention(t *testing.T) {
 	root := t.TempDir()
 	project := filepath.Join(root, "story")
 	copyDir(t, samplePath, project)
+	// The mention path is built from the collection's actual records
+	// directory (review finding SERIOUS #3), which for examples/ashes is
+	// "data/entities" (root-collections.yaml maps entities -> data/entities),
+	// not the bare collection name "entities".
 	writeFile(t, filepath.Join(project, "data", "entities", "$records", "mentions-alice.md"),
-		"---\nkind: character\nname: Someone\n---\nSee `entities/alice` for background.\n")
+		"---\nkind: character\nname: Someone\n---\nSee `data/entities/alice` for background.\n")
 
 	g, err := Load(project)
 	if err != nil {

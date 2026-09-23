@@ -40,6 +40,9 @@ func TestGolden(t *testing.T) {
 		{"knowledge.json", []string{"knowledge", "alice", "--at-world-event", "secret-revealed"}},
 		{"stats.json", []string{"stats"}},
 		{"refs.json", []string{"refs", "alice"}},
+		// Typed "collection/id" input (review finding SERIOUS #3): resolves
+		// to the same record as the bare id.
+		{"refs_typed.json", []string{"refs", "entities/alice"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

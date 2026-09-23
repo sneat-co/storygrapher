@@ -60,10 +60,23 @@ type Graph struct {
 	Collections map[string]map[string]Record
 	Definitions map[string]Definition
 	RecordPaths map[RecordPath]string
-	// CollectionDirs holds each declared collection's records directory
-	// (relative to the project root) for the empty_collection diagnostic
-	// (Part 2 issue 4) and for stats().
+	// CollectionDirs holds each declared collection's records directory,
+	// joined onto the project path, for the empty_collection diagnostic
+	// (Part 2 issue 4) and for stats(). It includes record_file.records_dir
+	// (e.g. the "$records" inGitDB convention) when the collection declares
+	// or defaults to one.
 	CollectionDirs map[string]string
+	// CollectionBaseDirs holds each declared collection's own
+	// root-collections.yaml path, relative to the project root and
+	// PosixToSlash'd (e.g. "data/entities", or "artifacts/food") —
+	// deliberately *not* including record_file.records_dir. This is the
+	// "collection/id" path authors actually write in cross-references
+	// (review finding SERIOUS #3's refs mention-path fix): $records is an
+	// inGitDB storage-layout convention invisible to a record's public
+	// identity, e.g. famines-castle's artifacts.food collection is at
+	// "artifacts/food" and mentions read "artifacts/food/cheesecake", never
+	// "artifacts/food/$records/cheesecake".
+	CollectionBaseDirs map[string]string
 	// HasDefinition reports, per declared collection, whether a
 	// .collection/definition.yaml file was found — this is what
 	// validate_schema's Python original meant by `definitions.get(collection)`
@@ -124,13 +137,14 @@ func Load(project string) (*Graph, error) {
 	}
 
 	graph := &Graph{
-		Collections:    map[string]map[string]Record{},
-		Definitions:    map[string]Definition{},
-		RecordPaths:    map[RecordPath]string{},
-		CollectionDirs: map[string]string{},
-		HasDefinition:  map[string]bool{},
-		Order:          map[string][]string{},
-		Project:        project,
+		Collections:        map[string]map[string]Record{},
+		Definitions:        map[string]Definition{},
+		RecordPaths:        map[RecordPath]string{},
+		CollectionDirs:     map[string]string{},
+		CollectionBaseDirs: map[string]string{},
+		HasDefinition:      map[string]bool{},
+		Order:              map[string][]string{},
+		Project:            project,
 	}
 
 	// Deterministic iteration order for anything that depends on it (none of
@@ -145,6 +159,7 @@ func Load(project string) (*Graph, error) {
 	for _, collection := range names {
 		relative := roots[collection]
 		base := filepath.Join(project, relative)
+		graph.CollectionBaseDirs[collection] = filepath.ToSlash(filepath.Clean(relative))
 		definitionPath := filepath.Join(base, ".collection", "definition.yaml")
 		var definition Definition
 		if raw, err := os.ReadFile(definitionPath); err == nil {

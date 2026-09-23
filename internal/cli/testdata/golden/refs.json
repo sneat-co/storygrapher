@@ -4,57 +4,68 @@
     {
       "collection": "events",
       "record_id": "alliance-renewed",
-      "field": "actor_id"
+      "field": "actor_id",
+      "target_collection": "entities"
     },
     {
       "collection": "events",
       "record_id": "ledger-found",
-      "field": "actor_id"
+      "field": "actor_id",
+      "target_collection": "entities"
     },
     {
       "collection": "events",
       "record_id": "secret-revealed",
-      "field": "actor_id"
+      "field": "actor_id",
+      "target_collection": "entities"
     },
     {
       "collection": "facts",
       "record_id": "alice-knows-secret",
-      "field": "subject_id"
+      "field": "subject_id",
+      "target_collection": "entities"
     },
     {
       "collection": "facts",
       "record_id": "alice-london",
-      "field": "subject_id"
+      "field": "subject_id",
+      "target_collection": "entities"
     },
     {
       "collection": "facts",
       "record_id": "alice-paris",
-      "field": "subject_id"
+      "field": "subject_id",
+      "target_collection": "entities"
     },
     {
       "collection": "knowledge",
       "record_id": "alice-learns-secret",
-      "field": "knower_id"
+      "field": "knower_id",
+      "target_collection": "entities"
     },
     {
       "collection": "plotlines",
       "record_id": "hidden-truth",
-      "field": "entity_ids"
+      "field": "entity_ids",
+      "target_collection": "entities"
     },
     {
       "collection": "relationships",
       "record_id": "allies",
-      "field": "subject_id"
+      "field": "subject_id",
+      "target_collection": "entities"
     },
     {
       "collection": "relationships",
       "record_id": "siblings",
-      "field": "subject_id"
+      "field": "subject_id",
+      "target_collection": "entities"
     },
     {
       "collection": "scenes",
       "record_id": "secret-revelation",
-      "field": "pov_id"
+      "field": "pov_id",
+      "target_collection": "entities"
     }
   ]
 }

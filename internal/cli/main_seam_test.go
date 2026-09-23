@@ -18,15 +18,26 @@ func TestRunSuccessReturnsNilError(t *testing.T) {
 	}
 }
 
-func TestRunNoArgsReturnsNilError(t *testing.T) {
-	// len(args) <= 1: no subcommand args to strip past argv[0] — the root
-	// command's own RunE (print help) still succeeds.
-	if err := Run([]string{"storygrapher"}); err != nil {
-		t.Fatalf("expected nil error for a bare invocation, got %v", err)
+// A bare invocation (no subcommand) is an error, exit 2 — matching
+// storygrapher/cli.py's required=True subparser (review finding minor #7).
+// len(args) <= 1 means no subcommand args to strip past argv[0], so Run
+// still exercises its own args[0]-stripping branch either way.
+func TestRunNoArgsReturnsExitTwo(t *testing.T) {
+	assertExitTwo := func(t *testing.T, err error) {
+		t.Helper()
+		if err == nil {
+			t.Fatalf("expected an error for a bare invocation")
+		}
+		ec, ok := err.(*exitError)
+		if !ok {
+			t.Fatalf("expected *exitError, got %T (%v)", err, err)
+		}
+		if ec.ExitCode() != 2 {
+			t.Fatalf("expected exit code 2, got %d", ec.ExitCode())
+		}
 	}
-	if err := Run(nil); err != nil {
-		t.Fatalf("expected nil error for no args at all, got %v", err)
-	}
+	assertExitTwo(t, Run([]string{"storygrapher"}))
+	assertExitTwo(t, Run(nil))
 }
 
 func TestRunFailureReturnsExitError(t *testing.T) {

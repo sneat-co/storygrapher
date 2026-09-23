@@ -112,6 +112,24 @@ func TestStatsCommand(t *testing.T) {
 	}
 }
 
+// Review finding minor #7: storygrapher/cli.py's argparse required a
+// subcommand (add_subparsers(..., required=True)), exiting 2 when none was
+// given; the Go port's root command used to default to cobra's own
+// print-help-and-exit-0 behavior instead. Both a bare invocation and one
+// with only global flags (no subcommand) must now exit 2.
+func TestNoSubcommandExitsTwo(t *testing.T) {
+	for _, args := range [][]string{nil, {}, {"--project", samplePath}} {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 {
+			t.Errorf("args %v: expected exit 2, got %d", args, code)
+		}
+		if stderr.Len() == 0 {
+			t.Errorf("args %v: expected an error message on stderr", args)
+		}
+	}
+}
+
 func TestVersionCommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{"version"}, &stdout, &stderr)

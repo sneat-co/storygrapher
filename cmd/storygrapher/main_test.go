@@ -70,6 +70,21 @@ func TestMain_UnknownCommandExitsNonZero(t *testing.T) {
 	}
 }
 
+// storygrapher/cli.py's argparse required a subcommand and exited 2 when
+// none was given; the real binary must too (review finding minor #7).
+func TestMain_NoSubcommandExitsTwo(t *testing.T) {
+	bin := buildBinary(t)
+	cmd := exec.Command(bin)
+	err := cmd.Run()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		t.Fatalf("expected an *exec.ExitError, got %v", err)
+	}
+	if exitErr.ExitCode() != 2 {
+		t.Fatalf("expected exit code 2, got %d", exitErr.ExitCode())
+	}
+}
+
 func buildBinary(t *testing.T) string {
 	t.Helper()
 	bin := t.TempDir() + "/storygrapher-test"

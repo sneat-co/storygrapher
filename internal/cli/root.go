@@ -84,6 +84,17 @@ contradictions, and answers bounded-context, explain, knowledge and refs
 queries against it.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		// storygrapher/cli.py used argparse's add_subparsers(...,
+		// required=True): no command is an error (parser.error -> exit 2),
+		// not success. Cobra's own default for a root with no RunE is to
+		// print help and return nil (exit 0) instead — review finding minor
+		// #7 caught this exit-code parity gap. This RunE only runs when no
+		// subcommand matched the given args (including zero args); it never
+		// runs for `--help`/`-h`, which cobra's built-in help command
+		// intercepts first and always exits 0.
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return fmt.Errorf("a command is required; see 'storygrapher --help'")
+		},
 	}
 	root.PersistentFlags().String("project", ".", "path to the StoryGrapher inGitDB project (default: current directory)")
 

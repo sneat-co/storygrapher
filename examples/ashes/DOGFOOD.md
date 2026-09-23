@@ -2,7 +2,7 @@
 
 The sample contains Alice, Bob, Mara, two places, an organization, an object, a secret, five chapters, five events, three relationships, three sourced facts, and an unresolved question. Bob dies in chapter 7; Alice learns the secret in chapter 12. The chapter 7 ledger hiding is a flashback (`world_at` precedes Bob's death) while chapter order stays separate.
 
-The trial used `python3 -m storygrapher --project examples/ashes context alice bob`, `python3 -m storygrapher --project examples/ashes validate`, and `ingitdb validate --path examples/ashes`. The base story passed both validators. Focused context included Alice, Bob, their sibling edge, associated facts and events, and the open question without returning unrelated entity profiles.
+The trial used `storygrapher --project examples/ashes context alice bob`, `storygrapher --project examples/ashes validate`, and `ingitdb validate --path examples/ashes`. The base story passed both validators. Focused context included Alice, Bob, their sibling edge, associated facts and events, and the open question without returning unrelated entity profiles.
 
 | Change discussed with agent | Expected handling | Actual exercise |
 | --- | --- | --- |

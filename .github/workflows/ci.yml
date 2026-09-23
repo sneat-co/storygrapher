@@ -1,0 +1,112 @@
+name: Go CI
+
+on:
+  # Scope push to main only; PR branches are covered by the pull_request
+  # trigger below. This avoids running every job twice on a PR (once for the
+  # branch push, once for the pull_request event).
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - '**'
+
+# Round-2 review finding #9: a workflow-level default applies to every job
+# that does not declare its own `permissions:` block — least privilege for
+# coverage-gate, race-tests, and go-mod-tidy below, none of which need more
+# than read access to check out the repo. strongo_workflow keeps its own
+# job-level contents: write override (see the comment there: dropping it
+# broke the reusable workflow at startup, verified empirically).
+permissions:
+  contents: read
+
+jobs:
+
+  strongo_workflow:
+    # Review finding minor #11 asked whether contents: write is still needed
+    # here, since the reusable workflow's version-bump/tag-push job (the
+    # obvious write-needing one) is guarded by
+    # `if: !inputs.disable-version-bumping`, which this repo sets true. That
+    # reasoning was verified against strongo/cicd's workflow.yml source (`gh
+    # api repos/strongo/cicd/contents/...@v1.14.17`) and looked sound, but
+    # dropping to contents: read empirically broke this workflow: GitHub
+    # Actions failed the whole run with startup_failure (0 jobs enumerated)
+    # the moment this job's own permissions no longer covered what
+    # go_test_build's job-level `permissions: contents: write` — declared
+    # unconditionally in the reusable workflow, not gated by
+    # disable-version-bumping — requests. Reverting this one line and
+    # nothing else. Keeping contents: write; a real reduction here would
+    # need a change on the strongo/cicd side, not this caller.
+    permissions:
+      contents: write
+    # Reusable Go CI workflow: go get/vet/build/test + golangci-lint. Pinned
+    # to an exact tag, not the moving @v1 tag (modeled on
+    # specscore/codegrapher's .github/workflows/ci.yml, which retired @v1 for
+    # drifting patch releases behind while still accepting inputs it did not
+    # implement).
+    uses: strongo/cicd/.github/workflows/workflow.yml@v1.14.17
+
+    with:
+      # This repository is private with no release automation (see the port's
+      # PR body): no version-bump/tag/release workflow exists to compete
+      # with, but disabling this explicitly documents that decision rather
+      # than leaving it to the shared workflow's default.
+      disable-version-bumping: true
+
+    secrets:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # 100% statement coverage gate (founder requirement, PR #10): runs
+  # alongside the reusable strongo/cicd workflow above rather than replacing
+  # its own go vet/build/test/lint steps. scripts/coverage-gate.sh is the
+  # single source of truth also used by the local pre-push hook — modeled on
+  # specscore-cli's own gate (.github/workflows/go-ci.yml's "test" job).
+  coverage-gate:
+    name: Coverage gate (100%)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go test + 100% coverage gate
+        run: ./scripts/coverage-gate.sh
+
+  # go test -race needs cgo (a C compiler), which this repo's dev/CI sandbox
+  # does not otherwise provide (verified locally: `go test ./... -race`
+  # fails with "requires cgo; enable cgo by setting CGO_ENABLED=1" because no
+  # gcc/cc/clang is on PATH there) — the original PR #10 body flagged this as
+  # unverifiable locally and deferred it to CI (review finding minor #11).
+  # ubuntu-latest's GitHub-hosted runner ships gcc, so this job runs the race
+  # detector only here rather than folding -race into
+  # scripts/coverage-gate.sh, which also gates the local pre-push hook and
+  # must keep working on a machine without a C compiler.
+  race-tests:
+    name: go test -race
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go test -race
+        run: go test ./... -race -count=1
+        env:
+          CGO_ENABLED: '1'
+
+  # Fail fast on go.mod/go.sum drift. `-diff` only reports; it never rewrites
+  # go.mod, so unlike a mutating `go mod tidy` it cannot mask the drift it is
+  # meant to find.
+  go-mod-tidy:
+    name: go.mod is tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go mod tidy -diff
+        run: go mod tidy -diff

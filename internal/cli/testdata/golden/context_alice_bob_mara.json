@@ -1,0 +1,261 @@
+{
+  "query": {
+    "ids": [
+      "alice",
+      "bob",
+      "mara"
+    ],
+    "resolved_ids": [
+      "alice",
+      "bob",
+      "mara"
+    ],
+    "at_chapter": null,
+    "budget": null,
+    "content_limit": 2000,
+    "char_budget": null
+  },
+  "records": {
+    "entities": [
+      {
+        "born": "1987-04-12",
+        "content": "Alice investigates the harbor fire and protects her brother.",
+        "id": "alice",
+        "kind": "character",
+        "name": "Alice Vale",
+        "status": "alive"
+      },
+      {
+        "born": "1992-06-08",
+        "content": "Bob concealed the ledger before his death.",
+        "id": "bob",
+        "kind": "character",
+        "name": "Bob Vale",
+        "status": "dead"
+      },
+      {
+        "content": "Mara is Alice’s former ally; their trust changes.",
+        "id": "mara",
+        "kind": "character",
+        "name": "Mara Quinn",
+        "status": "alive"
+      },
+      {
+        "content": "A covert group.",
+        "id": "resistance",
+        "kind": "organization",
+        "name": "The Resistance"
+      }
+    ],
+    "chapters": [
+      {
+        "content": "Chapter 7 of the sample story.",
+        "id": "chapter-07",
+        "number": 7,
+        "title": "The Fire"
+      },
+      {
+        "content": "Chapter 9 of the sample story.",
+        "id": "chapter-09",
+        "number": 9,
+        "title": "The Ledger"
+      },
+      {
+        "content": "Chapter 12 of the sample story.",
+        "id": "chapter-12",
+        "number": 12,
+        "title": "The Discovery"
+      },
+      {
+        "content": "Chapter 14 of the sample story.",
+        "id": "chapter-14",
+        "number": 14,
+        "title": "The Reckoning"
+      }
+    ],
+    "relationships": [
+      {
+        "from_event_id": "alliance-renewed",
+        "id": "allies",
+        "object_id": "mara",
+        "predicate": "alliedWith",
+        "status": "canonical",
+        "subject_id": "alice"
+      },
+      {
+        "id": "member",
+        "object_id": "resistance",
+        "predicate": "memberOf",
+        "status": "canonical",
+        "subject_id": "mara"
+      },
+      {
+        "id": "siblings",
+        "object_id": "bob",
+        "predicate": "siblingOf",
+        "status": "canonical",
+        "subject_id": "alice"
+      }
+    ],
+    "facts": [
+      {
+        "from_event_id": "secret-revealed",
+        "id": "alice-knows-secret",
+        "predicate": "knows",
+        "source": "chapter 12",
+        "status": "canonical",
+        "subject_id": "alice",
+        "value": "secret42"
+      },
+      {
+        "from_event_id": "bob-death",
+        "id": "alice-london",
+        "predicate": "livesAt",
+        "source": "author decision 2",
+        "status": "canonical",
+        "subject_id": "alice",
+        "value": "london"
+      },
+      {
+        "id": "alice-paris",
+        "predicate": "livesAt",
+        "source": "author decision 1",
+        "status": "canonical",
+        "subject_id": "alice",
+        "until_event_id": "bob-death",
+        "value": "paris"
+      }
+    ],
+    "events": [
+      {
+        "action": "reconciles",
+        "actor_id": "alice",
+        "chapter_id": "chapter-14",
+        "id": "alliance-renewed",
+        "order": 1,
+        "physical": false,
+        "source": "chapter-14",
+        "status": "canonical",
+        "target_id": "mara",
+        "title": "Alice and Mara reconcile",
+        "world_at": "2018-04-08"
+      },
+      {
+        "action": "dies",
+        "actor_id": "bob",
+        "chapter_id": "chapter-07",
+        "id": "bob-death",
+        "order": 1,
+        "physical": false,
+        "source": "chapter-07",
+        "status": "canonical",
+        "title": "Bob dies in the fire",
+        "world_at": "2018-04-01"
+      },
+      {
+        "action": "finds",
+        "actor_id": "alice",
+        "chapter_id": "chapter-09",
+        "id": "ledger-found",
+        "order": 1,
+        "physical": true,
+        "source": "chapter-09",
+        "status": "canonical",
+        "target_id": "ledger",
+        "title": "Alice finds the ledger",
+        "world_at": "2018-04-03"
+      },
+      {
+        "action": "hides",
+        "actor_id": "bob",
+        "chapter_id": "chapter-07",
+        "frame": "flashback",
+        "id": "ledger-hidden",
+        "order": 2,
+        "physical": true,
+        "source": "chapter-07",
+        "status": "canonical",
+        "target_id": "ledger",
+        "title": "The ledger is hidden",
+        "world_at": "2018-03-30"
+      },
+      {
+        "action": "learns",
+        "actor_id": "alice",
+        "chapter_id": "chapter-12",
+        "id": "secret-revealed",
+        "order": 1,
+        "physical": false,
+        "plotline_ids": [
+          "hidden-truth"
+        ],
+        "scene_id": "secret-revelation",
+        "source": "chapter-12",
+        "status": "canonical",
+        "target_id": "secret42",
+        "title": "Alice learns the truth",
+        "world_at": "2018-04-06"
+      }
+    ],
+    "scenes": [
+      {
+        "chapter_id": "chapter-12",
+        "content": "Alice learns the truth in the chapter 12 scene.",
+        "event_id": "secret-revealed",
+        "id": "secret-revelation",
+        "order": 1,
+        "pov_id": "alice",
+        "status": "canonical",
+        "title": "The secret reaches Alice"
+      }
+    ],
+    "knowledge": [
+      {
+        "acquired_in_event_id": "secret-revealed",
+        "fact_id": "alice-knows-secret",
+        "id": "alice-learns-secret",
+        "knower_id": "alice",
+        "revealed_in_chapter_id": "chapter-12",
+        "revealed_in_scene_id": "secret-revelation",
+        "source": "chapter-12",
+        "status": "canonical"
+      }
+    ],
+    "plotlines": [
+      {
+        "chapter_ids": [
+          "chapter-12"
+        ],
+        "content": "The sample's revelation thread groups the secret without replacing its event or fact records.",
+        "entity_ids": [
+          "alice",
+          "secret42"
+        ],
+        "event_ids": [
+          "secret-revealed"
+        ],
+        "id": "hidden-truth",
+        "revealed_in_chapter_id": "chapter-12",
+        "status": "proposed",
+        "title": "The hidden truth"
+      }
+    ],
+    "questions": [
+      {
+        "content": "Mara may know more than she admits.",
+        "id": "who-lit-fire",
+        "related_id": "bob",
+        "status": "open",
+        "title": "Who set the harbor fire?"
+      }
+    ]
+  },
+  "metadata": {
+    "total_records": 23,
+    "returned_records": 23,
+    "truncated_count": 0,
+    "character_budget_omitted_records": 0,
+    "truncated_char_count": 0,
+    "content_evicted_records": 0
+  }
+}

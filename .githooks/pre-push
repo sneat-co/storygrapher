@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Pre-push gate: mirror the Go CI checks locally so a branch never reaches a
+# pull request below the bar (gofmt, vet, build, test, 100% coverage).
+#
+# Adapted from specscore-cli's .githooks/pre-push (the founder-named
+# reference for a Go CLI with 100% test coverage).
+#
+# Enable once per clone:
+#   git config core.hooksPath .githooks
+set -euo pipefail
+
+echo "pre-push: gofmt…"
+OUT=$(gofmt -l .)
+if [ -n "$OUT" ]; then
+  echo "gofmt found unformatted files:" >&2
+  echo "$OUT" >&2
+  exit 1
+fi
+
+echo "pre-push: go vet…"
+go vet ./...
+
+echo "pre-push: go build…"
+go build ./...
+
+echo "pre-push: go test + coverage gate…"
+./scripts/coverage-gate.sh
+
+echo "pre-push: all checks passed."

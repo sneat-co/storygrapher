@@ -7,12 +7,26 @@ import (
 )
 
 // flexTime wraps a value decoded from a YAML timestamp scalar (gopkg.in/
-// yaml.v3 resolves an ISO-ish date or datetime literal to time.Time, the same
-// way PyYAML's safe_load resolves it to a date or datetime object). It
-// marshals to JSON the way Python's json.dumps(..., default=str) would stringify
-// that object: "2006-01-02" for a bare date, "2006-01-02 15:04:05" for a
-// datetime with a time-of-day component (Python's str(datetime) uses a space,
-// not "T").
+// yaml.v3 resolves an ISO-ish date or datetime literal to time.Time). It
+// marshals to JSON the way Python's json.dumps(..., default=str) would
+// stringify PyYAML's decoded value: "2006-01-02" for a bare date,
+// "2006-01-02 15:04:05" for a datetime with a time-of-day component
+// (Python's str(datetime) uses a space, not "T").
+//
+// Known deviation: PyYAML's safe_load resolves a bare-date scalar
+// ("2018-04-01") to a datetime.date and a datetime scalar
+// ("2018-04-01 00:00:00") to a datetime.datetime, so str() renders them
+// differently ("2018-04-01" vs "2018-04-01 00:00:00") even though they name
+// the same instant. yaml.v3 has no equivalent split — both resolve to the
+// same time.Time — so this type cannot recover which the source scalar was
+// and instead infers it from whether the decoded value's time-of-day is
+// exactly zero. A record whose datetime genuinely lands on exact midnight
+// ("2018-04-01 00:00:00", vanishingly rare for the world_at/acquired_at
+// dates this codebase actually stringifies) would render as the shorter
+// date-only form here, unlike Python. No real StoryGrapher project data has
+// been observed to hit this; if one does, fixing it needs the raw YAML
+// scalar text (via a yaml.Node, not the already-decoded time.Time
+// convertTimes walks), not a heuristic over the parsed value.
 type flexTime struct{ t time.Time }
 
 func (f flexTime) String() string {

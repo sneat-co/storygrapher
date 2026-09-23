@@ -63,3 +63,12 @@ The schema is under each root collection's `.collection/definition.yaml`, for ex
 `storygrapher validate` performs reference and story rules and emits JSON. Exit 1 means deterministic errors; exit 2 means invalid input. `ingitdb validate` handles collection schemas and record constraints. The installed inGitDB CLI accepts a dangling foreign key despite the schema declaration, so the StoryGrapher checker currently enforces those references. The agent performs semantic analysis separately and labels it as uncertain. The author decides canon.
 
 The [MVP contract](spec/features/story-graph-mvp/README.md), [temporal graph extension](spec/features/temporal-graph-context/README.md), and [research comparison](docs/research/story-systems-2026-09-22.md) record the product decisions. No hosted database, editor, or vector index is required.
+
+## YAML parsing: a known deviation from the retired Python CLI
+
+Record and definition YAML is now parsed by Go's `gopkg.in/yaml.v3` instead of Python's PyYAML, which the retired CLI used. The two follow different YAML type-resolution rules for bare (unquoted) scalars, and the difference can change a field's decoded type, not just its formatting:
+
+- **Booleans.** PyYAML resolves YAML 1.1's full boolean vocabulary case-insensitively: `yes`/`no`, `on`/`off`, `y`/`n`, as well as `true`/`false`. `yaml.v3` only resolves `true`/`True`/`TRUE` and `false`/`False`/`FALSE` — a field written as `physical: yes` decodes to the string `"yes"` here, not the boolean `true` it would have been under the Python CLI (this is what `missing_physical_flag` catches: `physical` must be a real boolean). Always write `true`/`false` in new or edited records.
+- **Octal integers.** YAML 1.1 (PyYAML) treats a bare leading-zero integer (`010`) as octal; `yaml.v3` follows the newer Core Schema and does not — `010` decodes as the integer `10`, not octal `8`. StoryGrapher's own schemas have no octal-shaped fields, so this has not been observed to matter in practice.
+
+Quoting a value (`physical: "yes"`) always parses as a plain string under both parsers, sidestepping this entirely. This was evaluated for the CLI's JSON output too: neither `encoding/json` (used here) nor Python's `json.dumps` escapes the Unicode line/paragraph separators U+2028/U+2029 by default, which can matter when JSON is embedded directly in a `<script>` tag in a browser — not a concern for this CLI, whose only consumer is stdout read by a shell or agent, so no extra escaping was added for it.

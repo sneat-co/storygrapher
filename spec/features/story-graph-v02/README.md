@@ -82,28 +82,29 @@ Unless stated otherwise, a validator finding is reported by `storygrapher valida
 
 **Decided (founder, 2026-09-23, decision 2),** "List in front matter": a structured `beats:` list in chapter front matter; the prose below keeps one heading per beat matched by ID (for example `### The crossing {#crossing-memory}`, shown in the option's preview); the validator checks them 1:1. GitHub renders `{#id}` literally in the heading. That is an accepted consequence of the chosen syntax, not a separate decision.
 
-Beat fields:
+Spec author's detail. Beat fields (types and targets are in the [v0.2 profile](#the-v02-profile)):
 
 | Field | Meaning |
 | --- | --- |
 | `id` | Required. Unique among all beats in the story. |
-| `depicts` | List of events the beat shows. The beat's **depicted time** is the world time of these events. |
+| `depicts` | List of events the beat shows. The beat's **depicted time** is the world time of these events: the span from the earliest to the latest of them. A beat with no `depicts` has no depicted time, and every comparison with it is `unknown`. |
 | `frame` | `ordinary` (default), `flashback`, `dream`, `imagined` or `hypothetical`. Beats are the only owner of `frame`. |
 | `pov` | The point-of-view entity. |
 | `location` | The setting of the beat on the page. |
 | `narrated_during` | An event that anchors the **narrating time**, when the telling happens in the world. It defaults to the depicted time; for a flashback it is the anchor moment. |
 | `reveals` | Records whose information the reader receives in this beat. |
-| `uses` | Records the beat relies on. They are reference-checked; the POV and reader leak checks built on them are review E3 and out of scope. |
+| `uses` | Records the beat relies on. They are reference-checked, and entities among them are lifespan-checked ([S-2](#s-2-lifespans-replace-verb-rules-and-physical)). The POV and reader leak checks built on them are review E3 and out of scope. |
 | `placement` | `undecided` marks a beat that has no narrative position yet. |
 
 Rules:
 
-- Any check that evaluates a beat's POV holder's stances uses narrating time, because a remembering character knows what they know *now*. Lifespan checks use depicted time.
+- **Time comparisons between beats.** Beat A is provably before beat B when every event A depicts is provably before every event B depicts (S-1). Otherwise the comparison is `unknown`, unless the reverse holds.
+- **Narrating time** is defined for stance queries: a remembering character knows what they know *at narrating time*. No v0.2 validator evaluates a POV holder's stances; the checks that will (review E3, and the S-6 `knows` command) are out of scope. Lifespan checks use depicted time.
 - **Narrative order** is the chapter order from the outline, then the beat's position in its chapter's list. A beat with `placement: undecided` has no position: every narrative comparison involving it is `unknown`, and its `reveals` do not count for a reader cut-off.
-- **Heading match.** A heading in the chapter body that carries `{#id}` is a beat heading. Every declared beat has exactly one beat heading, and every beat heading names a declared beat. Otherwise the result is `beat_heading_mismatch` (error).
-- **Chapter order** comes from one outline file, `outline.yaml` at the story root, `chapters: [...]`. Every chapter appears exactly once, and every listed ID is a chapter. Otherwise the result is `outline_mismatch` (error). A chapter `number` is `legacy_field` (error), and number-prefixed IDs carry no order.
-- A `flashback` beat without `narrated_during` gets `flashback_without_anchor` (warning). A `flashback` whose depicted time is provably after its narrating time gets `flashback_depicts_later_event` (error).
-- Two consecutive placed `ordinary` beats whose depicted times are provably in reverse world order get `world_time_reversal` (warning). The comparison skips non-ordinary beats. Narrative order never breaks a world-time tie.
+- **Heading match.** A Markdown heading in the chapter body that ends with `{#id}` is a beat heading. Headings inside fenced code blocks are not. Every declared beat has exactly one beat heading, and every beat heading names a declared beat. Otherwise the result is `beat_heading_mismatch` (error).
+- **Chapter order** comes from one outline file, `outline.yaml` at the story root, `chapters: [...]`. Every chapter appears exactly once, and every listed ID is a chapter. Otherwise the result is `outline_mismatch` (error). A story with at least one chapter and no `outline.yaml` gets one `outline_mismatch` naming the missing file. A chapter `number` is `legacy_field` (error), and number-prefixed IDs carry no order.
+- A `flashback` beat without `narrated_during` gets `flashback_without_anchor` (warning). A `flashback` with an event in `depicts` that is provably after its `narrated_during` event gets `flashback_depicts_later_event` (error).
+- **`world_time_reversal` (warning).** Take the placed `ordinary` beats that have a depicted time, in narrative order across the whole story, including across chapter boundaries. Beats that are unplaced, have another frame, or have no `depicts` are skipped. When a beat is provably before the beat that precedes it in this sequence, the later beat gets `world_time_reversal`. Narrative order never breaks a world-time tie.
 
 The before/after for Chapter 1 below shows the syntax on real data.
 
@@ -164,11 +165,15 @@ Spec author's detail: a hand-written `knows` on a `truth: false` fact is `knows_
 
 - The reader is a derived holder. Default-deny reader visibility is preserved: nothing is visible to a reader cut-off unless a placed beat at or before the cut-off reveals it. `revealed_in_chapter_id` and `revealed_in_scene_id` are replaced by beat `reveals` and are `legacy_field` (error).
 - A hand-written reader stance exists for deliberate misdirection, for example `{who: reader, stance: believes, from: informant-shock, until: leak-resolved}` in decision 19's words. Its bounds are beats.
+- **Derived reader stance.** The first placed beat, in narrative order, whose `reveals` lists a fact gives the reader a derived stance on it from that beat on, with no end: `knows` when the fact's `truth` is `true`, and `believes` when it is `false`, `undecided` or `ambiguous`. A revealed record that is not a fact (an event, an entity) becomes visible to the reader but carries no stance.
+- Derived stances are never stored, and no rule reports them: `knows_false_fact`, `knows_unsettled_fact` and `conflicting_stances` apply only to hand-written entries.
+- A hand-written reader stance wins over the derived one inside its own window. Outside it, the derived stance applies. Two hand-written reader stances on one fact are checked against each other under decision 13, with windows compared in narrative order.
 
 **Other rules** (spec author's detail):
 
 - **Derived, never stored:** a mistaken belief is `believes` on a `truth: false` fact or `disbelieves` on a `truth: true` fact. A rumour is a `believes` or `claims` stance by a holder of kind `group` on an `undecided` or `ambiguous` fact.
-- A fact's `from_event_id`/`until_event_id` remain its validity window, with the v0.1 convention (from inclusive, until exclusive).
+- A fact's `from_event_id`/`until_event_id` remain its validity window, with the v0.1 convention (from inclusive, until exclusive). A missing bound is not recorded: no rule treats the fact as holding before a missing `from` or after a missing `until`.
+- **Stances and the validity window.** A character's `knows` window that provably starts before the fact's `from_event_id` is `knows_before_fact` (error): nobody can know a state of affairs before it holds. Every other stance may start earlier (a character can believe, suspect, claim, deny or disbelieve something before it is true, or be unaware of it), and every stance may continue after the fact's `until_event_id` (knowing that something was so). Reader stances are not compared with world time.
 - A declared `knowledge` collection is `legacy_collection` (error). The migration maps each knowledge record to one `held_by` entry.
 
 ### M3. One authorial status vocabulary; question `state`
@@ -297,13 +302,17 @@ entities/
 
 ### S-2. Lifespans replace verb rules and `physical`
 
-- `exists: {from: event, until: event}` on an entity declares its lifespan. Both bounds are optional. A list of windows expresses restoration (`exists: [{from: a, until: b}, {from: c}]`). A lifespan window includes both bound events: an entity takes part in its own creating and ending events. Death is `until: <death event>`, destruction is the same for an object, and restoration opens a new window. A provably inverted or overlapping window is `invalid_temporal_range` (error). A stateful fact's lifespan is its validity window (M2); no second field is added.
-- **Rule.** Take an event participant whose role is checked. If the event's world time is provably outside every window of that participant's lifespan, the result is `outside_lifespan` (error). An `unknown` comparison is not an error.
+**Decided (founder, 2026-09-23, decision 14),** "Actors, presence, objects": "Check participants who act, who are present, and objects that are used or taken. Exempt only non-factual beats from a fixed list: dream, imagined, hypothetical. Flashbacks are checked like any other beat (their depicted time must be inside the lifespan)."
 
-  **Decided (founder, 2026-09-23, decision 14),** "Actors, presence, objects": "Check participants who act, who are present, and objects that are used or taken. Exempt only non-factual beats from a fixed list: dream, imagined, hypothetical. Flashbacks are checked like any other beat (their depicted time must be inside the lifespan)."
+Spec author's detail:
 
-  The checked roles are therefore `agent`, `present` and `object`. `patient`, `mentioned` and any extension role are not checked.
-- **Frames.** The frame list is fixed (decision 14); a story cannot add frames. The error is suppressed only when at least one beat depicts the event and every beat that depicts it has a non-factual `frame` (`dream`, `imagined`, `hypothetical`). The "every depicting beat" condition is the spec author's detail. Flashbacks are checked like any other beat. Events with status `rejected` or `superseded` are ignored on both sides of the rule.
+- **Lifespans.** `exists: {from: event, until: event}` on an entity declares its lifespan. Both bounds are optional. A list of windows expresses restoration (`exists: [{from: a, until: b}, {from: c}]`). A lifespan window includes both bound events: an entity takes part in its own creating and ending events. Death is `until: <death event>`, destruction is the same for an object, and restoration opens a new window. A provably inverted or overlapping window is `invalid_temporal_range` (error). A stateful fact's lifespan is its validity window (M2); no second field is added.
+- **Event rule.** For each event participant in a checked role, the event's world time is compared with the participant's lifespan. The checked roles are `agent`, `present` and `object`, from decision 14. `patient`, `mentioned` and any extension role are not checked.
+- **Beat rule** (the review's "or a beat whose depicted time falls outside the entity's lifespan"). For each beat, the beat's `pov` and every entity in its `uses` are compared with the lifespan at each event the beat depicts. A beat with no `depicts` is not checked.
+- **Result.** When the compared time is provably outside every window of the lifespan, the result is `outside_lifespan`, with the severity below. An `unknown` comparison is never reported.
+- **Status of the bound events.** A lifespan bound is *firm* when its event's status is `accepted` or `canonical`, and *tentative* when it is `idea` or `proposed`. A bound whose event is `rejected` or `superseded` is ignored. `outside_lifespan` is an **error** when the time is provably outside the lifespan built from firm bounds only. It is a **warning** when it is not provably outside that lifespan but is provably outside the lifespan built from firm and tentative bounds. Leaving a bound out means the following. Without its `until`, a window stays open to the future. Without its `from`, the first window stays open to the past. A later window whose `from` is left out does not exist, because an unaccepted restoration does not restore.
+- **Frames.** The frame list is fixed (decision 14); a story cannot add frames. A beat whose `frame` is `dream`, `imagined` or `hypothetical` is not checked by the beat rule. The event rule is suppressed only when at least one beat depicts the event and every beat that depicts it has one of those frames. Flashbacks are checked like any other beat.
+- Events with status `rejected` or `superseded` are ignored as checked events.
 - **Roles.** The rule reads `participants: [{who, role}]` (the review's S-3 shape: `agent`, `patient`, `object`, `present`, `mentioned`, with free extension; unknown roles are not checked). For an event without `participants`, the legacy fields map as follows: `actor_id` → `agent`, `participant_ids` → `present`, and `target_id` → `object` when the target's `kind` is `object`, otherwise `patient`. Replacing `actor_id`/`target_id` outright is review S-3 and out of scope.
 - `physical` is `legacy_field` (error); the migration removes it. The verbs `dies`, `destroyed`, `uses`, `takes`, `restored` and `replaced` carry no rule semantics. `action` stays free text.
 
@@ -499,27 +508,46 @@ The Famine's Castle migration (a change in `trakhimenok/famines-castle` produced
 
 ### Diagnostics introduced or changed by v0.2
 
+Codes, severities and the changes they belong to are the spec author's proposal, except where a decision sets the severity (decisions 9, 12, 13, 15).
+
 | Code | Severity | Change |
 | --- | --- | --- |
 | `beat_heading_mismatch`, `outline_mismatch`, `flashback_depicts_later_event` | error | M1 |
-| `flashback_without_anchor`, `world_time_reversal`, `event_not_depicted` | warning | M1 |
-| `conflicting_stances`, `knows_false_fact` | error | M2 |
+| `flashback_without_anchor`, `event_not_depicted` | warning | M1 |
+| `world_time_reversal` | warning | M1: redefined between consecutive placed ordinary beats (v0.1: between one actor's events in chapter order) |
+| `conflicting_stances`, `knows_false_fact`, `knows_before_fact` | error | M2 |
 | `knows_unsettled_fact` | error on `ambiguous`, warning on `undecided` | M2 |
-| `missing_truth` | error | M2 |
+| `missing_truth`, `invalid_truth`, `invalid_stance` | error | M2 |
 | `undecided_truth` | info | M2 |
-| `invalid_status`, `legacy_status`, `invalid_question_state` | error | M3, v0.1 fields |
+| `invalid_status`, `legacy_status`, `invalid_question_state`, `invalid_superseded_by` | error | M3, v0.1 fields |
 | `unknown_provisional_field` | warning | M3 |
 | `unterminated_generated_block` | warning | M4 |
 | `unknown_reference`, `ambiguous_reference`, `empty_collection`, `type_mismatch`, `missing_required_field`, `ingitdb_version_too_old` | error | M5 |
 | `profile_weakened` | warning | M5 |
 | `id_collision` | info | M5 |
-| `duplicate_id` | error | Entity folders |
+| `duplicate_id`, `reserved_id` | error | Entity folders |
 | `undeclared_subcollection` | warning | Entity folders |
 | `invalid_world_time`, `chronology_cycle`, `chronology_conflict`, `invalid_temporal_range` | error | S-1 |
-| `outside_lifespan` | error | S-2 |
+| `outside_lifespan` | error on firm bounds, warning on tentative bounds | S-2 |
 | `legacy_field`, `legacy_collection` | error | v0.1 fields (decision 11) |
 
-The v0.1 codes `character_action_after_death`, `object_used_after_destruction`, `invalid_event_status`, `invalid_fact_status`, `missing_physical_flag`, `duplicate_chapter_number` and `invalid_world_date` are retired.
+Retired v0.1 codes, and what replaces each:
+
+| v0.1 code | v0.2 |
+| --- | --- |
+| `character_action_after_death`, `object_used_after_destruction` | `outside_lifespan` |
+| `invalid_event_status`, `invalid_fact_status` | `invalid_status` |
+| `invalid_world_date` | `invalid_world_time` |
+| `duplicate_chapter_number`, `invalid_chapter_number` | `outline_mismatch`; a chapter `number` is `legacy_field` |
+| `missing_physical_flag` | none; `physical` is `legacy_field` |
+| `unknown_fact_value` | none. Its `knows` case moves to `held_by`. Its `livesAt` case is lost: a fact's `value` is a string and is not reference-checked. |
+
+### Existing commands in v0.2
+
+Spec author's detail. The S-6 query commands are out of scope, but the two v0.1 read commands keep working on v0.2 data:
+
+- `storygrapher context IDS --at-chapter C` shows a record to the reader cut-off at chapter C when a placed beat in C or an earlier chapter reveals it (M2), and the record's status is not `rejected` or `superseded`. `revealed_in_*` is no longer read.
+- `storygrapher knowledge CHARACTER --at-world-event E` reads the character's `held_by` entries instead of `knowledge` records, one result per entry, with the fact ID, the stance, the effective status and `source`. Its `state` keeps the v0.1 values: `known` when E is provably inside the entry's window, `not_yet_known` when E is provably before it, the new value `ended` when E is provably at or after its `until`, and `unknown` otherwise. `known` means the stance is held at E; the stance says whether it is knowledge or belief. Same-day and undated order stay `unknown`. Entries and facts with status `rejected` or `superseded` are skipped, as `rejected` and `deprecated` are today.
 
 ## Before and after: six Famine's Castle records
 

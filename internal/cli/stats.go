@@ -12,10 +12,7 @@ func newStatsCmd() *cobra.Command {
 		Short: "Print a record count per declared collection",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, err := projectPath(cmd)
-			if err != nil {
-				return err
-			}
+			project := projectPath(cmd)
 			g, err := storygraph.Load(project)
 			if err != nil {
 				return err

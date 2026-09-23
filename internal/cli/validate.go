@@ -11,10 +11,7 @@ func newValidateCmd() *cobra.Command {
 		Short: "Validate reference integrity and story-specific rules",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, err := projectPath(cmd)
-			if err != nil {
-				return err
-			}
+			project := projectPath(cmd)
 			g, err := storygraph.Load(project)
 			if err != nil {
 				return err
@@ -34,7 +31,7 @@ func newValidateCmd() *cobra.Command {
 				return err
 			}
 			if storygraph.HasBlockingErrors(issues) {
-				return &silentExit{1}
+				return &exitError{code: 1}
 			}
 			return nil
 		},

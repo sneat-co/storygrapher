@@ -11,10 +11,7 @@ func newExplainCmd() *cobra.Command {
 		Short: "Return recorded provenance for a fact or event",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			project, err := projectPath(cmd)
-			if err != nil {
-				return err
-			}
+			project := projectPath(cmd)
 			g, err := storygraph.Load(project)
 			if err != nil {
 				return err

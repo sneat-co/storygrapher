@@ -43,17 +43,19 @@ var marshalCompact = storygraph.MarshalCompact
 // any Graph a real CLI invocation could actually hand it.
 var validateGraph = storygraph.Validate
 
-// silentExit is returned by a RunE that already printed its own output (the
-// validate command's JSON diagnostics array) and only needs to signal a
-// non-zero exit code without an extra stderr message.
-type silentExit struct{ code int }
-
-func (s *silentExit) Error() string { return "" }
-
 // Execute builds the command tree, runs it against args, and returns the
 // process exit code storygrapher/cli.py's main() would have returned: 0 on
 // success, 1 for validate finding blocking errors, 2 for a load or query
 // error (printed to stderr).
+//
+// A RunE that already printed its own output (the validate command's JSON
+// diagnostics array) and only needs to signal a non-zero exit code without
+// an extra stderr message returns *exitError directly (defined further
+// below, alongside Run/Fatal) rather than a dedicated type of its own —
+// round-2 review finding #6 removed the previous single-purpose silentExit
+// type once TestSilentExitErrorStringIsEmpty (its only reason to carry a
+// distinct, separately-covered Error() method) was deleted as unreachable
+// test scaffolding; *exitError's own Error() is already exercised via Run.
 func Execute(args []string, stdout, stderr io.Writer) int {
 	root := NewRootCmd()
 	root.SetArgs(args)
@@ -63,9 +65,9 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 	if err == nil {
 		return 0
 	}
-	var se *silentExit
-	if errors.As(err, &se) {
-		return se.code
+	var ee *exitError
+	if errors.As(err, &ee) {
+		return ee.code
 	}
 	_, _ = fmt.Fprintln(stderr, err)
 	return 2
@@ -111,8 +113,20 @@ queries against it.`,
 	return root
 }
 
-func projectPath(cmd *cobra.Command) (string, error) {
-	return cmd.Flags().GetString("project")
+// projectPath reads the --project flag. It is a PersistentFlag declared once
+// on the root command (NewRootCmd above) and inherited by every subcommand
+// added under it, so every *cobra.Command this is ever called with in
+// production always has it. Round-2 review finding #6: the previous
+// (string, error) signature (cmd.Flags().GetString's own return shape) had
+// an error path only reachable by deliberately running a subcommand
+// standalone, outside NewRootCmd's tree — a real CLI invocation can never do
+// that — so callers were checking an error that could never fire. Ignoring
+// GetString's own error here is deliberate, not an oversight: it can only
+// fire for a flag that was never registered, which every caller controls
+// at compile time via NewRootCmd, not at runtime.
+func projectPath(cmd *cobra.Command) string {
+	value, _ := cmd.Flags().GetString("project")
+	return value
 }
 
 // exitError carries a process exit code as a typed error, for Run/Fatal

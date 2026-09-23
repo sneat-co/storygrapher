@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/sneat-co/storygrapher/internal/storygraph"
-	"github.com/spf13/cobra"
 )
 
 const samplePath = "../../examples/ashes"
@@ -258,13 +257,6 @@ func TestStatsLoadErrorExitsTwo(t *testing.T) {
 	}
 }
 
-func TestSilentExitErrorStringIsEmpty(t *testing.T) {
-	se := &silentExit{code: 1}
-	if se.Error() != "" {
-		t.Fatalf("expected empty error string, got %q", se.Error())
-	}
-}
-
 // errWriter always fails, to exercise the defensive "output write failed"
 // branch every subcommand carries.
 type errWriter struct{}
@@ -276,42 +268,6 @@ var errWriteFailed = &writeError{}
 type writeError struct{}
 
 func (*writeError) Error() string { return "write failed" }
-
-// TestProjectFlagMissingIsReported exercises projectPath()'s own error
-// branch: each subcommand only declares --project on the root command
-// (PersistentFlags), so running one standalone, without root's flags
-// attached, is a genuine way (not just white-box poking) to hit
-// cmd.Flags().GetString("project")'s "flag accessed but not defined" error.
-func TestProjectFlagMissingIsReported(t *testing.T) {
-	for _, newCmd := range []func() *cobra.Command{
-		newValidateCmd, newStatsCmd, newContextCmd, newKnowledgeCmd,
-		func() *cobra.Command { return newExplainCmd() },
-		func() *cobra.Command { return newRefsCmd() },
-	} {
-		cmd := newCmd()
-		cmd.SetArgs(argsFor(cmd))
-		var out, errOut bytes.Buffer
-		cmd.SetOut(&out)
-		cmd.SetErr(&errOut)
-		if err := cmd.Execute(); err == nil {
-			t.Errorf("%s: expected an error when --project is not registered", cmd.Use)
-		}
-	}
-}
-
-func argsFor(cmd *cobra.Command) []string {
-	switch cmd.Name() {
-	case "explain":
-		return []string{"events/ledger-found"}
-	case "refs":
-		return []string{"ledger"}
-	case "context":
-		return []string{"alice"}
-	case "knowledge":
-		return []string{"alice", "--at-world-event", "secret-revealed"}
-	}
-	return nil
-}
 
 func TestOutputWriteFailureIsReported(t *testing.T) {
 	var stderr bytes.Buffer

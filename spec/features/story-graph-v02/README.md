@@ -13,7 +13,7 @@ status: Draft
 
 Separate world events from ordered beats, give facts in-world truth and holder stances, use one authorial status vocabulary, strip generated References on load, and make `storygrapher validate` the single verdict with unambiguous references. Partial and relative world time and lifespans are included because the beat time model depends on them.
 
-This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided eleven format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
+This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided twelve format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
 
 ## Problem
 
@@ -81,7 +81,7 @@ A fact states a proposition once, and perspectives attach to it. `knowledge` mer
 
 - `undecided` is an author to-do. Every fact with `truth: undecided` appears in the open-decision list, next to questions with `state: open`. `storygrapher validate` reports each one as `undecided_truth` (info) so that the list exists before any query command ships.
 - `ambiguous` is deliberate. Agents must protect it and never resolve it. The skill states this rule. The validator refuses a `knows` stance on an `ambiguous` fact (`knows_unsettled_fact`, error), because knowing would settle what the story leaves open.
-- Migration assigns no default `truth`. How a missing `truth` is reported is [open question 1](#1-how-is-a-missing-truth-reported).
+- **Missing `truth`. Decided (founder, 2026-09-23),** chosen option "Error; migration lists them": "A fact without truth is an error. The migration does not guess: it lists every such fact for you to classify (true, false, undecided, ambiguous, or 'this is a claim by someone'). Nothing false slips in by default." A fact without `truth` is `missing_truth` (error). No loader or migration step assigns a default.
 
 **`held_by`.** **Decided (founder, 2026-09-23),** chosen option "7 stances, explicit unaware": `knows | believes | suspects | claims | denies | disbelieves | unaware`.
 
@@ -106,7 +106,7 @@ Proposed stance meanings (spec author):
 Rules:
 
 - `who` resolves to an entity, or to the reserved holder `reader`. `from`/`until` resolve to events and use S-1's three-valued comparison, with the same convention as fact windows (from inclusive, until exclusive). A provably inverted window is `invalid_temporal_range` (error); an unknown order is not an error.
-- **Enforcing `unaware`** (proposal, see [open question 2](#2-how-is-unaware-enforced)): the same holder may not hold incompatible stances on the same fact in windows that provably overlap. The incompatible pairs are `unaware` with any other stance, `knows` with `disbelieves`, `believes` with `disbelieves`, and `claims` with `denies`. A violation is `conflicting_stances` (error). A private stance combined with `claims` or `denies` is allowed; that combination is how lying is expressed.
+- **Enforcing `unaware`** (proposal, see [open question 1](#1-how-is-unaware-enforced)): the same holder may not hold incompatible stances on the same fact in windows that provably overlap. The incompatible pairs are `unaware` with any other stance, `knows` with `disbelieves`, `believes` with `disbelieves`, and `claims` with `denies`. A violation is `conflicting_stances` (error). A private stance combined with `claims` or `denies` is allowed; that combination is how lying is expressed.
 - `knows` on a `truth: false` fact is `knows_false_fact` (error). `knows` on an `ambiguous` fact is `knows_unsettled_fact` (error). `knows` on an `undecided` fact is `knows_unsettled_fact` (warning).
 - **The reader** is a derived holder. The reader receives a record at the first placed beat, in narrative order, whose `reveals` lists it. Default-deny reader visibility is preserved: nothing is visible to a reader cut-off unless a placed beat at or before the cut-off reveals it. `revealed_in_chapter_id` and `revealed_in_scene_id` are replaced by beat `reveals` and are `legacy_field` (error). A hand-written reader stance exists only for deliberate misdirection (`{who: reader, stance: believes, until: …}`). Its `from`/`until` name **beats**, because the reader lives in narrative order, not world time.
 - **Derived, never stored:** a mistaken belief is `believes` on a `truth: false` fact or `disbelieves` on a `truth: true` fact. A rumour is a `believes` or `claims` stance by a holder of kind `group` on an `undecided` or `ambiguous` fact.
@@ -139,7 +139,7 @@ The spec author's detail of that decision:
 - Questions carry a separate lifecycle field, `state: open | resolved | dropped` (required). It records whether the decision is still pending.
 - In-world epistemics move to `truth` and `held_by` (M2). `disputed` is no longer a status.
 - Per-field provisionality: `provisional: [name, …]` lists fields whose values are still proposed while the record's `status` is higher. It replaces `name_status: proposed`, which is `legacy_field` (error). A listed field that the record does not have gets `unknown_provisional_field` (warning).
-- The validator accepts exactly this vocabulary on every collection. Any other value is `invalid_status` (error). The v0.1 values `planned`, `candidate`, `disputed`, `deprecated` and a question's `status: open` are reported as `legacy_status`, with the migration hint from [Migration](#migration). Where `deprecated` goes is not covered by the decision; see [open question 4](#4-where-does-v01-deprecated-go).
+- The validator accepts exactly this vocabulary on every collection. Any other value is `invalid_status` (error). The v0.1 values `planned`, `candidate`, `disputed`, `deprecated` and a question's `status: open` are reported as `legacy_status`, with the migration hint from [Migration](#migration). Where `deprecated` goes is not covered by the decision; see [open question 3](#3-where-does-v01-deprecated-go).
 
 ### M4. Generated References are a tolerated region; one link representation
 
@@ -222,7 +222,7 @@ entities/
 ### S-2. Lifespans replace verb rules and `physical`
 
 - `exists: {from: event, until: event}` on an entity declares its lifespan. Both bounds are optional. A list of windows expresses restoration (`exists: [{from: a, until: b}, {from: c}]`). A lifespan window includes both bound events: an entity takes part in its own creating and ending events. Death is `until: <death event>`, destruction is the same for an object, and restoration opens a new window. A provably inverted or overlapping window is `invalid_temporal_range` (error). A stateful fact's lifespan is its validity window (M2); no second field is added.
-- **Rule.** Take an event participant whose role is checked. If the event's world time is provably outside every window of that participant's lifespan, the result is `outside_lifespan` (error). An `unknown` comparison is not an error. The checked roles are `agent` and `present` (the review's text) plus `object` (spec author proposal, see [open question 3](#3-lifespan-rule-scope-checked-roles-and-non-factual-frames)).
+- **Rule.** Take an event participant whose role is checked. If the event's world time is provably outside every window of that participant's lifespan, the result is `outside_lifespan` (error). An `unknown` comparison is not an error. The checked roles are `agent` and `present` (the review's text) plus `object` (spec author proposal, see [open question 2](#2-lifespan-rule-scope-checked-roles-and-non-factual-frames)).
 - **Frames.** The error is suppressed only when at least one beat depicts the event and every beat that depicts it has a non-factual `frame` (`dream`, `imagined`, `hypothetical`). Flashbacks are checked like any other beat. Events with status `rejected` or `superseded` are ignored on both sides of the rule.
 - **Roles.** The rule reads `participants: [{who, role}]` (the review's S-3 shape: `agent`, `patient`, `object`, `present`, `mentioned`, with free extension; unknown roles are not checked). For an event without `participants`, the legacy fields map as follows: `actor_id` → `agent`, `participant_ids` → `present`, and `target_id` → `object` when the target's `kind` is `object`, otherwise `patient`. Replacing `actor_id`/`target_id` outright is review S-3 and out of scope.
 - `physical` is `legacy_field` (error); the migration removes it. The verbs `dies`, `destroyed`, `uses`, `takes`, `restored` and `replaced` carry no rule semantics. `action` stays free text.
@@ -251,7 +251,7 @@ Each finding names the record, the field and the migration step. The legacy load
 **Migration command.** `storygrapher migrate` (or an equivalent single step in the same binary) converts a v0.1 story to v0.2 in one run:
 
 - It applies every mechanical step in [Migration](#migration) to the working tree, so the result is reviewed as an ordinary Git diff. It never commits.
-- It lists every author-judgement item it cannot decide (record, field and question), and never guesses one. Examples: a fact with no `truth`, a `disputed` status, a flashback with no `narrated_during`.
+- It lists every author-judgement item it cannot decide (record, field and question), and never guesses one. Examples: a fact with no `truth` (to classify as `true`, `false`, `undecided`, `ambiguous`, or a claim by someone, per decision 12), a `disputed` status, a flashback with no `narrated_during`.
 - `--dry-run` reports the same changes and items and writes nothing. A second run on migrated output changes nothing.
 - It exits non-zero while author-judgement items remain. After the author resolves them, `storygrapher validate` reports no `legacy_*` finding.
 
@@ -265,6 +265,7 @@ The Famine's Castle migration (a change in `trakhimenok/famines-castle` produced
 | `flashback_without_anchor`, `world_time_reversal`, `event_not_depicted` | warning | M1 |
 | `conflicting_stances`, `knows_false_fact` | error | M2 |
 | `knows_unsettled_fact` | error on `ambiguous`, warning on `undecided` | M2 |
+| `missing_truth` | error | M2 |
 | `undecided_truth` | info | M2 |
 | `invalid_status`, `legacy_status`, `invalid_question_state` | error | M3, v0.1 fields |
 | `unknown_provisional_field` | warning | M3 |
@@ -534,7 +535,7 @@ Existing facts get **no default `truth`**. Every step marked *author judgement* 
 | --- | --- | --- |
 | M1 | Each "Proposed order · Presentation · POV · Location · Event" line becomes a beat entry in list order, and the heading gains `{#id}` (the ID is a slug of the heading). Chapter `number` values become `outline.yaml`. Event `chapter_id`/`order` are removed. Event `frame` moves to the depicting beat. A `scenes` collection becomes beats in its chapter. The Ashes sample's five chapters are rewritten. | Placement of beats whose order is open (`03-first-meals`, story report J9) becomes `placement: undecided` or a position. `narrated_during` anchors for flashbacks. Chapter ID renames. Relative time for events that only had a presentation position (`director-records-first-refusal`). |
 | M2 | Each `knowledge` record becomes one `held_by` entry. `revealed_in_*` values become beat `reveals` where a beat exists in that chapter. | Every fact is classified: an in-world proposition (set `truth`); a claim by someone in the world, which becomes a stance on a separate proposition (`no-force-claim`, `public-purpose`, `director-claimed-distinction`); or story metadata that is not an in-world proposition (`working-title`, `period`), which moves to a story-level record (story report J6). Stances for the prose asymmetries. |
-| M3 | `planned` and `candidate` become `proposed` (decided). Question `status: open` becomes `state: open` plus `status: accepted`. `name_status: proposed` becomes `provisional: [name]`. The boilerplate "Candidate progression, not settled canon." strings are removed. | `disputed` becomes `truth: ambiguous` or `truth: undecided` (decided that it moves to truth; which value is the author's choice per fact). `deprecated`: see [open question 4](#4-where-does-v01-deprecated-go). The story README's redefinition of `accepted` is removed once the author agrees with the M3 definition. |
+| M3 | `planned` and `candidate` become `proposed` (decided). Question `status: open` becomes `state: open` plus `status: accepted`. `name_status: proposed` becomes `provisional: [name]`. The boilerplate "Candidate progression, not settled canon." strings are removed. | `disputed` becomes `truth: ambiguous` or `truth: undecided` (decided that it moves to truth; which value is the author's choice per fact). `deprecated`: see [open question 3](#3-where-does-v01-deprecated-go). The story README's redefinition of `accepted` is removed once the author agrees with the M3 definition. |
 | M4 | Generated blocks stay (decided). "Linked …: `x`" lines become `[[x]]` (typed when `x` clashes). | `EDITORIAL_REFS` entries become front-matter references or prose mentions, and the generator reads those instead of its table. Prose restatements of structured facts are replaced by links (record 5). |
 | M5 | Bare references to clashing IDs become typed: 7 today, 6 if the sugar cubes merge (decision 10: no renames are needed today). Profile foreign keys the story dropped are either restored or opted out explicitly. | Whether to rename any clashing ID. |
 | Entity folders | `artifacts/pupil-files/cian-byrne` becomes `entities/protagonist/documents/pupil-file` (its `pupil_id` is dropped as derived), and `pupil_file_id` is rewritten. Sub-collection definitions are created from the old collection definitions. | Merging the two sugar cubes (J3). A home for each food item and for `alumni-gallery`. The kinds of former artifacts. |
@@ -611,7 +612,7 @@ Given the v0.2 profile definitions, then they declare no `scenes` collection. Gi
 
 ### AC: truth-values
 
-Given a fact whose `truth` is outside `true | false | undecided | ambiguous`, when validation runs, then an error is reported. Given `facts/no-physical-forcing` with `truth: undecided`, then `undecided_truth` lists it in the open-decision list next to open questions. No loader assigns a default `truth`.
+Given a fact with no `truth`, when validation runs, then `missing_truth` (error) is reported. Given a fact whose `truth` is outside `true | false | undecided | ambiguous`, then an error is reported. Given `facts/no-physical-forcing` with `truth: undecided`, then `undecided_truth` lists it in the open-decision list next to open questions. No loader assigns a default `truth`.
 
 ### AC: stance-vocabulary-and-holders
 
@@ -723,20 +724,9 @@ Given a fixture made of the six after-forms in [Before and after](#before-and-af
 
 ## Open Questions
 
-The founder decided eleven questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, and breaking v0.1 fields now. They are recorded in [Behavior](#behavior). The questions below are still open. They are ordered so that the one blocking the most other work comes first. Each recommendation is the spec author's.
+The founder decided twelve questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, breaking v0.1 fields now, and missing `truth` as an error. They are recorded in [Behavior](#behavior). The questions below are still open. They are ordered so that the one blocking the most other work comes first. Each recommendation is the spec author's.
 
-### 1. How is a missing `truth` reported?
-
-- **Question.** The founder decided the four truth values, and the review says migration gives no default. Is a fact without `truth` an error or a warning?
-- **Example.** All 13 Famine's Castle facts lack `truth` today. `facts/period` and `facts/working-title` are not in-world propositions at all.
-- **Options.**
-  - (a) Error (`missing_truth`) on every fact.
-  - (b) Warning, permanently.
-  - (c) Optional field, with absence treated as `undecided`.
-- **Blocks.** The M2 validator and the fact-classification step of the migration.
-- **Recommendation: (a).** Updated after decision 11 removed the compatibility window, which the earlier recommendation relied on. `storygrapher migrate` lists every fact without `truth` as an author-judgement item, so an error blocks nothing the author has not been told about. A permanent warning would let unclassified facts accumulate. (c) is a default truth by another name.
-
-### 2. How is `unaware` enforced?
+### 1. How is `unaware` enforced?
 
 - **Question.** The founder decided that `unaware` is an enforced constraint. Which combinations does the validator reject?
 - **Example.** `director: unaware` on `facts/button-meaning`, then an agent adds `director: suspects` for Chapter 20.
@@ -747,7 +737,7 @@ The founder decided eleven questions on 2026-09-23: where beats live, beat synta
 - **Blocks.** The M2 validator and every later leak check (E3) that consumes stances.
 - **Recommendation: (a).** It covers the blind-spot case and the obvious contradictions, and still allows a lie (a private stance plus `claims`).
 
-### 3. Lifespan rule scope: checked roles and non-factual frames
+### 2. Lifespan rule scope: checked roles and non-factual frames
 
 - **Question.** Which participant roles does the lifespan rule check, and which frames exempt an event?
 - **Example.** In the Ashes tests, `alice uses ledger` after the ledger burns is an error in v0.1. Under S-3 the ledger's role is `object`, which the review's rule ("role `agent` or `present`") does not check.
@@ -760,7 +750,7 @@ The founder decided eleven questions on 2026-09-23: where beats live, beat synta
 - **Blocks.** The S-2 validator and the death/destruction parity tests.
 - **Recommendation: (b), with a closed frame list.** (b) keeps v0.1's destruction check, which (a) would silently drop. It does not flag acts on a dead body (`patient`). A closed list stops a story from exempting errors by inventing a frame.
 
-### 4. Where does v0.1 `deprecated` go?
+### 3. Where does v0.1 `deprecated` go?
 
 - **Question.** Decision 7 maps `disputed`, `planned` and `candidate`, but not `deprecated`. Where does it go?
 - **Example.** No Famine's Castle record uses `deprecated` today. The v0.1 templates and validator accept it on events and facts.
@@ -778,12 +768,12 @@ The spec was checked against the review's final (round-2) text of M1–M5, S-1 a
 2. **`location` on both layers.** The review gives events a `location` and also calls the beat "the only owner of … `location`". This spec keeps both, with distinct meanings: the world location of an occurrence, and the setting of the beat on the page. "Only owner" is kept for `frame`, `pov`, `depicts`, `reveals` and `uses`.
 3. **Examples keep `subject_id` and string `source`.** The review's examples use `subject` and `{ref: …}`. Neither rename is part of M1–M5. The structured `source` is a §11 simplification.
 4. **Example content trimmed to the records.** Chapter 1 keeps its ID `01-arrival`, because the review's `arrival` would clash with `events/arrival`. The review's `reveals: [lisa-gift-claim]` (no such fact exists) and `sets_up` (S-9) are left out, and so is `close-friend`'s stance on `button-meaning` (the records do not name Finn). `sister-enrolled` gains a `source` pointing at the bible section.
-5. **S-2 checked roles add `object`.** This is open question 3. Without it, S-2 would not replace v0.1's destruction rule as the review claims it does.
+5. **S-2 checked roles add `object`.** This is open question 2. Without it, S-2 would not replace v0.1's destruction rule as the review claims it does.
 6. **S-2 details the review leaves unstated.** Lifespan windows include both bound events, so that "Death is `until: <death event>`" does not flag the death event itself. Fact validity windows keep the v0.1 until-exclusive convention. A stateful fact uses its existing validity window instead of a new `exists` field. The frame exemption applies only when every depicting beat is non-factual. Rejected and superseded events are ignored.
 7. **S-3 is pulled in partially.** S-2's rule needs roles, so this spec reads S-3's `participants` shape and maps the legacy fields. It does not replace them.
 8. **Field-typed references (M5).** A field declared with one target collection is treated as typed, so the bare-uniqueness rule applies to inline links, polymorphic fields and command-line IDs. Beats resolve as the virtual collection `beats` (`[[beats/<id>]]`), not the `beat:` prefix used in review S-6.
 9. **Reader stance bounds are beats.** The review's misdirection example writes `until: …` without saying what it names. The reader lives in narrative order, so its bounds are beats.
-10. **Rules this spec adds** (spec author proposals, not in the review): `knows` requires settled truth, the stance-conflict table (open question 2), `flashback_depicts_later_event` and `flashback_without_anchor`, `outline_mismatch`, the meaning of `~` and of `gap`, `reader` as a reserved holder, `undecided_truth` as the surface of the decided "open-decision list", `legacy_status` hints, and `undeclared_subcollection`.
+10. **Rules this spec adds** (spec author proposals, not in the review): `knows` requires settled truth, the stance-conflict table (open question 1), `flashback_depicts_later_event` and `flashback_without_anchor`, `outline_mismatch`, the meaning of `~` and of `gap`, `reader` as a reserved holder, `undecided_truth` as the surface of the decided "open-decision list", `legacy_status` hints, and `undeclared_subcollection`.
 11. **Diagnostics shape.** Only the fields the ACs need are specified. The review's §11 diagnostics simplification (`evidence` + `rule` + `resolution` records) is not adopted here.
 12. **Entity folders replace both of the review's options.** Review §11 offered either a `kinds.yaml` registry over one entity namespace or keeping category collections with typed references. The founder chose nested folders (decision 6), which is neither. Inside the entity tree, this changes M5's "IDs are unique within a collection, as today" into story-wide uniqueness. Decision 10 resolved the tension with decision 5: IDs are unique across the entity tree, and clashes with other collections stay typed.
 13. **The sugar-cube merge is proposed, not decided.** The review treats `sugar-cube` as an identity question for the author (J3). Following the coordinator's framing of decision 6, this spec presents the merge as the proposed migration and leaves J3 with the author.

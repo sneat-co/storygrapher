@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/sneat-co/storygrapher/internal/storygraph"
 	"github.com/spf13/cobra"
 )
 
@@ -265,7 +266,7 @@ func (*writeError) Error() string { return "write failed" }
 // cmd.Flags().GetString("project")'s "flag accessed but not defined" error.
 func TestProjectFlagMissingIsReported(t *testing.T) {
 	for _, newCmd := range []func() *cobra.Command{
-		newValidateCmd, newStatsCmd,
+		newValidateCmd, newStatsCmd, newContextCmd, newKnowledgeCmd,
 		func() *cobra.Command { return newExplainCmd() },
 		func() *cobra.Command { return newRefsCmd() },
 	} {
@@ -286,6 +287,10 @@ func argsFor(cmd *cobra.Command) []string {
 		return []string{"events/ledger-found"}
 	case "refs":
 		return []string{"ledger"}
+	case "context":
+		return []string{"alice"}
+	case "knowledge":
+		return []string{"alice", "--at-world-event", "secret-revealed"}
 	}
 	return nil
 }
@@ -351,9 +356,73 @@ func writeFileTest(t *testing.T, path, content string) {
 }
 
 func TestLoadErrorExitsTwo(t *testing.T) {
+	project := t.TempDir()
+	for _, args := range [][]string{
+		{"--project", project, "validate"},
+		{"--project", project, "stats"},
+		{"--project", project, "explain", "events/x"},
+		{"--project", project, "refs", "x"},
+		{"--project", project, "knowledge", "x", "--at-world-event", "y"},
+		{"--project", project, "context", "x"},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 {
+			t.Errorf("args %v: expected exit 2 for a non-StoryGrapher project, got %d", args, code)
+		}
+	}
+}
+
+// marshalPretty/marshalCompact's error branch is unreachable via any real
+// end-to-end run (see root.go's doc comment on those vars); swapping them
+// out is how each command's own marshal-error handling gets exercised.
+func TestMarshalFailureIsReported(t *testing.T) {
+	originalPretty := marshalPretty
+	marshalPretty = func(v any) ([]byte, error) { return nil, errWriteFailed }
+	defer func() { marshalPretty = originalPretty }()
+
+	var stderr bytes.Buffer
+	for _, args := range [][]string{
+		{"--project", samplePath, "validate"},
+		{"--project", samplePath, "stats"},
+		{"--project", samplePath, "explain", "events/ledger-found"},
+		{"--project", samplePath, "refs", "ledger"},
+		{"--project", samplePath, "knowledge", "alice", "--at-world-event", "secret-revealed"},
+		{"--project", samplePath, "context", "alice"},
+	} {
+		stderr.Reset()
+		var stdout bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 {
+			t.Errorf("args %v: expected exit 2 on a marshal failure, got %d", args, code)
+		}
+	}
+}
+
+// validateGraph's error branch is unreachable via any real Load()'d graph
+// (see root.go's doc comment); swapping it is how the branch is exercised.
+func TestValidateGraphFailureIsReported(t *testing.T) {
+	original := validateGraph
+	validateGraph = func(g *storygraph.Graph) ([]*storygraph.Diagnostic, error) {
+		return nil, errWriteFailed
+	}
+	defer func() { validateGraph = original }()
+
 	var stdout, stderr bytes.Buffer
-	code := Execute([]string{"--project", t.TempDir(), "validate"}, &stdout, &stderr)
+	code := Execute([]string{"--project", samplePath, "validate"}, &stdout, &stderr)
 	if code != 2 {
-		t.Fatalf("expected exit 2 for a non-StoryGrapher project, got %d", code)
+		t.Fatalf("expected exit 2 on a validateGraph failure, got %d", code)
+	}
+}
+
+func TestMarshalCompactFailureIsReported(t *testing.T) {
+	originalCompact := marshalCompact
+	marshalCompact = func(v any) ([]byte, error) { return nil, errWriteFailed }
+	defer func() { marshalCompact = originalCompact }()
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"--project", samplePath, "context", "alice", "--char-budget", "1000"}, &stdout, &stderr)
+	if code != 2 {
+		t.Fatalf("expected exit 2 on a marshalCompact failure, got %d", code)
 	}
 }

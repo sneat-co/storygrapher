@@ -39,14 +39,14 @@ func newContextCmd() *cobra.Command {
 				return err
 			}
 			if charBudgetPtr != nil {
-				out, err := storygraph.MarshalCompact(result)
+				out, err := marshalCompact(result)
 				if err != nil {
 					return err
 				}
 				_, err = cmd.OutOrStdout().Write(out)
 				return err
 			}
-			out, err := storygraph.MarshalPretty(result)
+			out, err := marshalPretty(result)
 			if err != nil {
 				return err
 			}

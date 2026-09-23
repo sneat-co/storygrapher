@@ -24,7 +24,7 @@ func newKnowledgeCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out, err := storygraph.MarshalPretty(result)
+			out, err := marshalPretty(result)
 			if err != nil {
 				return err
 			}

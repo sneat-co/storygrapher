@@ -21,7 +21,7 @@ func newStatsCmd() *cobra.Command {
 				return err
 			}
 			result := storygraph.Stats(g)
-			out, err := storygraph.MarshalPretty(result)
+			out, err := marshalPretty(result)
 			if err != nil {
 				return err
 			}

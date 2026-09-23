@@ -19,14 +19,14 @@ func newValidateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			issues, err := storygraph.Validate(g)
+			issues, err := validateGraph(g)
 			if err != nil {
 				return err
 			}
 			if issues == nil {
 				issues = []*storygraph.Diagnostic{}
 			}
-			out, err := storygraph.MarshalPretty(issues)
+			out, err := marshalPretty(issues)
 			if err != nil {
 				return err
 			}

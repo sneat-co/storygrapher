@@ -33,6 +33,25 @@ func TestDiagnosticMarshalJSON(t *testing.T) {
 	}
 }
 
+// Review finding SERIOUS #6: Diagnostic.MarshalJSON used the package-level
+// json.Marshal, which always HTML-escapes '&', '<' and '>' inside strings —
+// unlike every other response shape in this package (MarshalCompact uses an
+// Encoder with SetEscapeHTML(false), matching Python's ensure_ascii=False).
+func TestDiagnosticMarshalJSONDoesNotHTMLEscape(t *testing.T) {
+	d := newDiagnostic("unknown_reference", "error", "", "", "", "Tom & Jerry <x>")
+	out, err := MarshalCompact(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `"Tom & Jerry <x>"`) {
+		t.Fatalf("expected literal '&'/'<'/'>' in diagnostic JSON, got: %s", out)
+	}
+	escaped := "\\u0026"
+	if strings.Contains(string(out), escaped) {
+		t.Fatalf("diagnostic JSON must not HTML-escape '&' as %s, got: %s", escaped, out)
+	}
+}
+
 func TestFlexTimeStringAndJSON(t *testing.T) {
 	dateOnly := flexTime{time.Date(2018, 4, 1, 0, 0, 0, 0, time.UTC)}
 	if dateOnly.String() != "2018-04-01" {

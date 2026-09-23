@@ -2,7 +2,6 @@ package storygraph
 
 import (
 	"bytes"
-	"encoding/json"
 )
 
 // Diagnostic is an ordered key/value list. validate()'s Python original
@@ -69,19 +68,27 @@ func (d *Diagnostic) has(key string) bool {
 func (d *Diagnostic) severity() string { return d.getString("severity") }
 
 func (d *Diagnostic) MarshalJSON() ([]byte, error) {
+	// Review finding SERIOUS #6: json.Marshal (the package-level function)
+	// always HTML-escapes '&', '<' and '>' inside strings; this package's
+	// own encoding otherwise matches Python's ensure_ascii=False /
+	// unescaped output everywhere else (see jsonutil.go's MarshalCompact),
+	// so a diagnostic message or entity id containing "&" used to come out
+	// as "&" here even though the rest of a response wouldn't. Use the
+	// same SetEscapeHTML(false) encoder as MarshalCompact for both keys and
+	// values.
 	var buf bytes.Buffer
 	buf.WriteByte('{')
 	for i, p := range d.pairs {
 		if i > 0 {
 			buf.WriteByte(',')
 		}
-		key, err := json.Marshal(p.Key)
+		key, err := MarshalCompact(p.Key)
 		if err != nil {
 			return nil, err
 		}
 		buf.Write(key)
 		buf.WriteByte(':')
-		val, err := json.Marshal(p.Value)
+		val, err := MarshalCompact(p.Value)
 		if err != nil {
 			return nil, err
 		}

@@ -398,7 +398,7 @@ func TestRefsUnknownIDReturnsCandidates(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *NotFoundError, got %T", err)
 	}
-	if !contains(nf.Candidates, "alice") {
+	if !containsCandidateID(nf.Candidates, "alice") {
 		t.Fatalf("expected alice among candidates, got %v", nf.Candidates)
 	}
 }
@@ -449,7 +449,7 @@ func TestExplainUnknownRecordCandidates(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *NotFoundError, got %T (%v)", err, err)
 	}
-	if !contains(nf.Candidates, "ledger-found") {
+	if !containsCandidateID(nf.Candidates, "ledger-found") {
 		t.Fatalf("expected ledger-found among candidates, got %v", nf.Candidates)
 	}
 }
@@ -461,7 +461,7 @@ func TestKnowledgeUnknownEventCandidates(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *NotFoundError, got %T (%v)", err, err)
 	}
-	if !contains(nf.Candidates, "secret-revealed") {
+	if !containsCandidateID(nf.Candidates, "secret-revealed") {
 		t.Fatalf("expected secret-revealed among candidates, got %v", nf.Candidates)
 	}
 }

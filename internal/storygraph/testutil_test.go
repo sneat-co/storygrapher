@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -209,4 +210,16 @@ func ids(records []Record) map[string]bool {
 		out[recordString(r, "id")] = true
 	}
 	return out
+}
+
+// containsCandidateID reports whether candidates (rendered by rankCandidates
+// as "id" or "id (name)" — review finding minor #6) includes id, regardless
+// of whether that entry also carries a display name.
+func containsCandidateID(candidates []string, id string) bool {
+	for _, c := range candidates {
+		if c == id || strings.HasPrefix(c, id+" (") {
+			return true
+		}
+	}
+	return false
 }

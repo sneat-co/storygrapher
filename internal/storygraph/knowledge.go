@@ -32,11 +32,18 @@ func optionalString(record Record, key string) *string {
 // Part 2 issue 2: an unknown character or event is now a NotFoundError with
 // candidates.
 func WorldKnowledge(g *Graph, characterID, eventID string) (*WorldKnowledgeResponse, error) {
-	entities := g.collection("entities")
-	if _, ok := entities[characterID]; !ok {
-		candidates := rankCandidates(candidatesFromCollection(entities), characterID, 5)
-		return nil, &NotFoundError{Kind: "entity", Query: characterID, Candidates: candidates}
+	// Resolve characterID the same way context does (review finding minor
+	// #6): a display name or alias, not just the bare stable id, must work
+	// here too. resolveIDs returns exactly one id for a single-element
+	// input on success (an unknown value or an ambiguous alias is an
+	// error), so the resolved stable id replaces characterID for every use
+	// below — the response and the knower_id filter must both use it, not
+	// whatever alias/name the caller queried with.
+	resolved, err := resolveIDs(g, []string{characterID})
+	if err != nil {
+		return nil, err
 	}
+	characterID = resolved[0]
 	events := g.collection("events")
 	atEvent, ok := events[eventID]
 	if !ok {

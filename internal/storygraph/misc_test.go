@@ -360,6 +360,23 @@ func TestBoundedContextInvalidInputs(t *testing.T) {
 	}
 }
 
+// Review finding minor #6: a candidate with a display name renders as
+// "id (name)"; one without renders as the bare id.
+func TestRankCandidatesFormatsIDWithName(t *testing.T) {
+	entries := []candidateEntry{
+		{ID: "alice", Name: "Alice Vale", Terms: []string{"alice", "Alice Vale"}},
+		{ID: "unnamed-thing", Terms: []string{"unnamed-thing"}},
+	}
+	got := rankCandidates(entries, "alice", 5)
+	if len(got) == 0 || got[0] != "alice (Alice Vale)" {
+		t.Fatalf("expected \"alice (Alice Vale)\" first, got %v", got)
+	}
+	got = rankCandidates(entries, "unnamed-thing", 5)
+	if len(got) == 0 || got[0] != "unnamed-thing" {
+		t.Fatalf("expected the bare id for a nameless entry, got %v", got)
+	}
+}
+
 func TestRankCandidatesEmptyQuery(t *testing.T) {
 	entries := candidatesFromCollection(map[string]Record{"alice": {"id": "alice"}, "bob": {"id": "bob"}})
 	got := rankCandidates(entries, "", 5)
@@ -433,6 +450,45 @@ func TestWorldKnowledgeUnknownCharacterReturnsCandidates(t *testing.T) {
 	_, err := WorldKnowledge(g, "unknown-character", "e1")
 	if _, ok := err.(*NotFoundError); !ok {
 		t.Fatalf("expected *NotFoundError, got %T (%v)", err, err)
+	}
+}
+
+// Review finding minor #6: knowledge must resolve a display name or alias
+// the same way context does, not just the bare stable id.
+func TestWorldKnowledgeResolvesNameAndAlias(t *testing.T) {
+	g := &Graph{Collections: map[string]map[string]Record{
+		"entities": {"alice": {"id": "alice", "name": "Alice Vale", "aliases": []any{"Vale"}}},
+		"events":   {"e1": {"id": "e1", "world_at": "2018-06-01"}},
+	}, Order: map[string][]string{"knowledge": nil}}
+
+	byName, err := WorldKnowledge(g, "Alice Vale", "e1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byName.CharacterID != "alice" {
+		t.Fatalf("expected the resolved stable id alice, got %q", byName.CharacterID)
+	}
+
+	byAlias, err := WorldKnowledge(g, "Vale", "e1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byAlias.CharacterID != "alice" {
+		t.Fatalf("expected the resolved stable id alice, got %q", byAlias.CharacterID)
+	}
+}
+
+func TestWorldKnowledgeAmbiguousAliasIsAnError(t *testing.T) {
+	g := &Graph{Collections: map[string]map[string]Record{
+		"entities": {
+			"alice": {"id": "alice", "aliases": []any{"Vale"}},
+			"bob":   {"id": "bob", "aliases": []any{"Vale"}},
+		},
+		"events": {"e1": {"id": "e1"}},
+	}}
+	_, err := WorldKnowledge(g, "Vale", "e1")
+	if _, ok := err.(*AmbiguousError); !ok {
+		t.Fatalf("expected *AmbiguousError, got %T (%v)", err, err)
 	}
 }
 

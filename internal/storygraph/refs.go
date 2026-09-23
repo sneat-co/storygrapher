@@ -182,6 +182,9 @@ func dedupedCandidates(g *Graph, collections []string) []candidateEntry {
 				continue
 			}
 			existing.Terms = append(existing.Terms, entry.Terms...)
+			if existing.Name == "" {
+				existing.Name = entry.Name
+			}
 		}
 	}
 	sort.Strings(order)

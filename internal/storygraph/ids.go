@@ -39,10 +39,13 @@ func (e *AmbiguousError) Error() string {
 	return fmt.Sprintf("ambiguous %s: %s (matches: %s)", e.Kind, e.Query, strings.Join(sorted, ", "))
 }
 
-// candidateEntry is one searchable record for candidate ranking: its ID plus
-// any name-like text (entity name, record title, aliases).
+// candidateEntry is one searchable record for candidate ranking: its ID,
+// any name-like text (entity name, record title, aliases) for matching, and
+// a separate display Name (record's own name or title, "" if it has
+// neither) for rendering "id (name)" candidates (review finding minor #6).
 type candidateEntry struct {
 	ID    string
+	Name  string
 	Terms []string // id + name/title + aliases, for matching
 }
 
@@ -50,26 +53,43 @@ func candidatesFromCollection(records map[string]Record) []candidateEntry {
 	entries := make([]candidateEntry, 0, len(records))
 	for id, record := range records {
 		terms := []string{id}
-		if name, ok := record["name"].(string); ok && name != "" {
-			terms = append(terms, name)
+		name := ""
+		if v, ok := record["name"].(string); ok && v != "" {
+			name = v
+			terms = append(terms, v)
 		}
 		if title, ok := record["title"].(string); ok && title != "" {
+			if name == "" {
+				name = title
+			}
 			terms = append(terms, title)
 		}
 		terms = append(terms, stringValues(record["aliases"])...)
-		entries = append(entries, candidateEntry{ID: id, Terms: terms})
+		entries = append(entries, candidateEntry{ID: id, Name: name, Terms: terms})
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].ID < entries[j].ID })
 	return entries
 }
 
+// candidateLabel renders one ranked candidate as "id (name)" when the
+// record has a display name or title, or just "id" otherwise (review
+// finding minor #6: a bare id list forces the caller to go look each one
+// up; the name is already loaded).
+func candidateLabel(id, name string) string {
+	if name == "" {
+		return id
+	}
+	return id + " (" + name + ")"
+}
+
 // rankCandidates ports the review's M5 remedy: rank by case-insensitive
 // prefix match, then substring match, then edit distance, and return up to
-// `limit` IDs.
+// `limit` IDs (rendered via candidateLabel).
 func rankCandidates(entries []candidateEntry, query string, limit int) []string {
 	needle := strings.ToLower(query)
 	type scored struct {
 		id       string
+		name     string
 		tier     int
 		distance int
 	}
@@ -96,7 +116,7 @@ func rankCandidates(entries []candidateEntry, query string, limit int) []string 
 		if best < 0 {
 			best = levenshtein(needle, strings.ToLower(entry.ID))
 		}
-		scored_ = append(scored_, scored{entry.ID, tier, best})
+		scored_ = append(scored_, scored{entry.ID, entry.Name, tier, best})
 	}
 	sort.Slice(scored_, func(i, j int) bool {
 		if scored_[i].tier != scored_[j].tier {
@@ -109,7 +129,7 @@ func rankCandidates(entries []candidateEntry, query string, limit int) []string 
 	})
 	out := make([]string, 0, limit)
 	for i := 0; i < len(scored_) && i < limit; i++ {
-		out = append(out, scored_[i].id)
+		out = append(out, candidateLabel(scored_[i].id, scored_[i].name))
 	}
 	return out
 }

@@ -24,7 +24,7 @@ func TestRefsTypedQueryNotFoundNarrowsCandidatesToThatCollection(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *NotFoundError, got %T (%v)", err, err)
 	}
-	if len(nf.Candidates) != 1 || nf.Candidates[0] != "alice" {
+	if len(nf.Candidates) != 1 || !containsCandidateID(nf.Candidates, "alice") {
 		t.Fatalf("expected candidates narrowed to just the typed collection (alice), got %v", nf.Candidates)
 	}
 }
@@ -138,5 +138,26 @@ func TestDedupedCandidatesMergesSharedID(t *testing.T) {
 	}
 	if !contains(entries[0].Terms, "Entity Shared") || !contains(entries[0].Terms, "Event Shared") {
 		t.Fatalf("expected merged Terms from both collections, got %v", entries[0].Terms)
+	}
+}
+
+// dedupedCandidates fills in a merged entry's display Name from a later
+// collection when the first-seen collection's record had none at all
+// (review finding minor #6's "id (name)" candidate format needs a name from
+// wherever one is available, not just the first-encountered collection).
+func TestDedupedCandidatesFillsInNameFromLaterCollection(t *testing.T) {
+	g := &Graph{
+		Definitions: map[string]Definition{"entities": {}, "events": {}},
+		Collections: map[string]map[string]Record{
+			"entities": {"shared": {"id": "shared"}}, // no name or title
+			"events":   {"shared": {"id": "shared", "title": "Event Shared"}},
+		},
+	}
+	entries := dedupedCandidates(g, []string{"entities", "events"})
+	if len(entries) != 1 {
+		t.Fatalf("expected the shared id to be merged into one entry, got %+v", entries)
+	}
+	if entries[0].Name != "Event Shared" {
+		t.Fatalf("expected the merged entry's Name to be filled in from events, got %q", entries[0].Name)
 	}
 }

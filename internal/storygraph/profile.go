@@ -14,8 +14,27 @@ import (
 // a story's own collection definitions weaken the starter template's
 // declared foreign keys).
 func templateDefinitions() (map[string]Definition, error) {
+	return templateDefinitionsFS(storygrapher.TemplateFS)
+}
+
+// templateDefinitionsFunc is templateDefinitions, indirected through a
+// package variable. Against the real, compiled-in templates/story embed.FS,
+// templateDefinitions can never actually return an error (the tree is fixed
+// at build time and checked into the repo as valid YAML), which would leave
+// profileDriftDiagnostics' error-propagation branch untestable dead code.
+// Swapping this var in a test exercises that branch without pretending the
+// real embed could ever misbehave.
+var templateDefinitionsFunc = templateDefinitions
+
+// templateDefinitionsFS is templateDefinitions' pure core, taking fsys as a
+// parameter instead of reading the package-level embed.FS directly, so its
+// error branches (a missing templates/story directory, a non-schema entry,
+// an unparseable definition.yaml) are exercised in tests against a small
+// synthetic fs.FS instead of being structurally unreachable dead code
+// against the real, compiled-in, always-valid embed.
+func templateDefinitionsFS(fsys fs.FS) (map[string]Definition, error) {
 	out := map[string]Definition{}
-	entries, err := fs.ReadDir(storygrapher.TemplateFS, "templates/story")
+	entries, err := fs.ReadDir(fsys, "templates/story")
 	if err != nil {
 		return nil, err
 	}
@@ -25,7 +44,7 @@ func templateDefinitions() (map[string]Definition, error) {
 		}
 		name := entry.Name()
 		defPath := path.Join("templates/story", name, ".collection", "definition.yaml")
-		raw, err := fs.ReadFile(storygrapher.TemplateFS, defPath)
+		raw, err := fs.ReadFile(fsys, defPath)
 		if err != nil {
 			continue // this template collection has no schema (e.g. none currently, but be tolerant)
 		}
@@ -44,7 +63,7 @@ func templateDefinitions() (map[string]Definition, error) {
 // (profile_foreign_key_removed) or a whole column (profile_column_removed).
 // Both are warnings: they never change validate's exit code.
 func profileDriftDiagnostics(g *Graph) ([]*Diagnostic, error) {
-	templates, err := templateDefinitions()
+	templates, err := templateDefinitionsFunc()
 	if err != nil {
 		return nil, err
 	}

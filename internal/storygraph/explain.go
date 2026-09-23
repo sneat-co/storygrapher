@@ -50,9 +50,8 @@ func Explain(g *Graph, reference string) (*ExplainResponse, error) {
 	if v, ok := record["source_ref"].(string); ok {
 		source.SourceRef = &v
 	}
+	// stringValues always returns a non-nil (possibly empty) slice — see its
+	// make([]string, 0, ...) — so there is no nil case to normalize here.
 	derived := stringValues(record["derived_from"])
-	if derived == nil {
-		derived = []string{}
-	}
 	return &ExplainResponse{Record: reference, Source: source, DerivedFrom: derived}, nil
 }

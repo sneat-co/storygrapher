@@ -243,10 +243,14 @@ func loadFS(fsys fs.FS, projectLabel string) (*Graph, error) {
 		}
 		records := map[string]Record{}
 		for _, recordPath := range matches {
-			ext := path.Ext(recordPath)
-			if ext != ".yaml" && ext != ".md" {
-				continue
-			}
+			// No extension filter here: checkSupportedRecordFile above
+			// already guarantees nameTemplate (defaulted or explicit) ends
+			// in ".yaml" or ".md", and globRecords only ever returns paths
+			// matching pattern, which is nameTemplate with "{key}" replaced
+			// by "*" — the literal extension suffix survives that
+			// substitution unchanged, so every matched path already has one
+			// of those two extensions; a redundant re-check here would
+			// never actually filter anything out.
 			fileName := path.Base(recordPath)
 			if excluded != nil && excluded.MatchString(fileName) {
 				continue

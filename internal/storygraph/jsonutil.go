@@ -22,17 +22,21 @@ func MarshalCompact(v any) ([]byte, error) {
 
 // MarshalPretty renders v as 2-space-indented JSON, matching Python's
 // json.dumps(..., indent=2, ensure_ascii=False). No trailing newline; the
-// CLI layer adds one to match Python's print().
+// CLI layer adds one to match Python's print(). It encodes with indentation
+// directly (rather than encoding compact and re-indenting with json.Indent)
+// so there is exactly one fallible step, not two: Encode's error is
+// reachable and tested (an unencodable value, e.g. a channel); a second
+// json.Indent call over JSON this same encoder just produced never could
+// fail, so it is not a branch this package carries and leaves untested.
 func MarshalPretty(v any) ([]byte, error) {
-	compact, err := MarshalCompact(v)
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
 		return nil, err
 	}
-	var out bytes.Buffer
-	if err := json.Indent(&out, compact, "", "  "); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
 // charLen counts Unicode code points in v's compact JSON encoding, matching

@@ -507,6 +507,18 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 			return nil, fmt.Errorf("character budget must be non-negative")
 		}
 
+		// Prove records encodes cleanly exactly once, up front — the only
+		// mutations the eviction logic below ever makes are setting content
+		// to a string, adding/removing a content_evicted bool, and
+		// truncating slices, none of which can newly break encoding a
+		// record set that already encoded cleanly. So this is the one
+		// charLen call in this block whose error is real and checked;
+		// every repeated length check after this point uses lengthOf,
+		// which cannot fail (see its doc comment).
+		if _, err := charLen(buildResponse()); err != nil {
+			return nil, err
+		}
+
 		// Part 2 issue 3 (design review "eviction drops prose before
 		// structure"): first strip `content` from records, one at a time, in
 		// the exact order full-record eviction below would visit them
@@ -535,10 +547,7 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 			}
 		}
 		for _, r := range popOrder {
-			length, err := charLen(buildResponse())
-			if err != nil {
-				return nil, err
-			}
+			length := lengthOf(buildResponse())
 			if length <= *charBudget {
 				break
 			}
@@ -548,10 +557,7 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 			}
 			r["content"] = ""
 			r["content_evicted"] = true
-			newLength, err := charLen(buildResponse())
-			if err != nil {
-				return nil, err
-			}
+			newLength := lengthOf(buildResponse())
 			if newLength >= length {
 				// Stripping this one didn't help (or made it worse, e.g. a
 				// one-word content shorter than the marker) — revert and
@@ -564,10 +570,7 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 		}
 
 		for {
-			length, err := charLen(buildResponse())
-			if err != nil {
-				return nil, err
-			}
+			length := lengthOf(buildResponse())
 			if length <= *charBudget {
 				break
 			}
@@ -590,10 +593,7 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 			e := evictedContents[i]
 			e.record["content"] = e.original
 			delete(e.record, "content_evicted")
-			length, err := charLen(buildResponse())
-			if err != nil {
-				return nil, err
-			}
+			length := lengthOf(buildResponse())
 			if length > *charBudget {
 				e.record["content"] = ""
 				e.record["content_evicted"] = true
@@ -602,6 +602,22 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 	}
 
 	return buildResponse(), nil
+}
+
+// lengthOf is charLen without its error return, for the repeated internal
+// length checks inside BoundedContext's char-budget eviction. charLen can
+// only fail to encode a *ContextResponse when it holds a value
+// encoding/json cannot marshal (a channel, a func, a cyclic reference, a
+// NaN/Inf float); a Record only ever holds YAML-decoded data plus this
+// package's own string/bool/int additions (content, content_evicted,
+// content_truncated_chars — never any of those types), and BoundedContext
+// already confirmed via one real, error-checked charLen call that the exact
+// same records value encodes cleanly before ever calling lengthOf. So this
+// cannot newly fail from there on, and is not a branch worth carrying (and
+// leaving untested) at every one of its call sites.
+func lengthOf(v any) int {
+	n, _ := charLen(v)
+	return n
 }
 
 func reversedNames(names []string) []string {

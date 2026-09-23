@@ -1,6 +1,7 @@
 package storygraph
 
 import (
+	"io/fs"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -86,6 +87,97 @@ func TestLoadFSAgainstInMemoryFS(t *testing.T) {
 	}
 	if g.CollectionBaseDirs["entities"] != "entities" {
 		t.Fatalf("expected CollectionBaseDirs[entities] = entities, got %q", g.CollectionBaseDirs["entities"])
+	}
+}
+
+func TestLoadErrorsOnInvalidExcludeRegex(t *testing.T) {
+	fsys := fstest.MapFS{
+		".ingitdb/root-collections.yaml":       {Data: []byte("entities: entities\n")},
+		"entities/.collection/definition.yaml": {Data: []byte("record_file:\n  exclude_regex: '[unterminated'\n")},
+		"entities/$records/alice.yaml":         {Data: []byte("name: Alice\n")},
+	}
+	if _, err := loadFS(fsys, "test"); err == nil {
+		t.Fatalf("expected an error for an invalid exclude_regex")
+	}
+}
+
+func TestLoadErrorsOnBadGlobPattern(t *testing.T) {
+	// "{key}" -> "*" substitution leaves the rest of the template intact,
+	// so an unclosed "[" character class elsewhere in it produces a
+	// malformed glob pattern (path.Match's ErrBadPattern) while still
+	// passing checkSupportedRecordFile (which only inspects the extension).
+	fsys := fstest.MapFS{
+		".ingitdb/root-collections.yaml":       {Data: []byte("entities: entities\n")},
+		"entities/.collection/definition.yaml": {Data: []byte("record_file:\n  name: '{key}[.yaml'\n")},
+		"entities/$records/alice[.yaml":        {Data: []byte("name: Alice\n")},
+	}
+	if _, err := loadFS(fsys, "test"); err == nil {
+		t.Fatalf("expected an error for a malformed glob pattern")
+	}
+}
+
+// A name template using a glob metacharacter that regexp.QuoteMeta treats
+// literally (keyRegexp) but path.Match treats specially (globRecords) can
+// match a file by glob without that file also matching the full key
+// regexp — e.g. "?" matches any one character in a glob but only a literal
+// "?" in the escaped regexp. Proves the resulting mismatch is skipped
+// rather than mis-keyed.
+func TestLoadSkipsGlobMatchThatIsNotAKeyRegexpMatch(t *testing.T) {
+	fsys := fstest.MapFS{
+		".ingitdb/root-collections.yaml":       {Data: []byte("entities: entities\n")},
+		"entities/.collection/definition.yaml": {Data: []byte("record_file:\n  name: '{key}?.yaml'\n")},
+		"entities/$records/alice2.yaml":        {Data: []byte("name: Alice\n")}, // glob-matches "*?.yaml"; regexp needs a literal "?"
+	}
+	g, err := loadFS(fsys, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Collections["entities"]) != 0 {
+		t.Fatalf("expected the glob-only match to be skipped, got %+v", g.Collections["entities"])
+	}
+}
+
+// duplicateEntryFS wraps an fstest.MapFS and duplicates the first directory
+// entry any ReadDir call for exactly its dupDir returns. A real filesystem
+// (or fstest.MapFS on its own) can never produce two directory entries with
+// the same name, so the matching loop's "duplicate ID" guard is otherwise
+// unreachable — every filename-to-key extraction the loader does is a
+// deterministic function of one unique directory-entry name, so two
+// distinct entries can never yield the same key (this was proven, not just
+// assumed, before deciding the guard was worth keeping rather than
+// removed: for a fixed literal prefix/suffix template, "prefix+key+suffix"
+// determines the original filename uniquely, so filename->key is
+// injective). This fs.FS exists solely to exercise that defensive guard
+// against a misbehaving fs.FS implementation without pretending disk I/O
+// could ever really produce it.
+type duplicateEntryFS struct {
+	fstest.MapFS
+	dupDir string
+}
+
+func (d duplicateEntryFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := d.MapFS.ReadDir(name)
+	if err != nil {
+		return nil, err
+	}
+	if name == d.dupDir && len(entries) > 0 {
+		entries = append(entries, entries[0])
+	}
+	return entries, nil
+}
+
+func TestLoadErrorsOnDuplicateIDFromAMisbehavingFS(t *testing.T) {
+	fsys := duplicateEntryFS{
+		MapFS: fstest.MapFS{
+			".ingitdb/root-collections.yaml":       {Data: []byte("entities: entities\n")},
+			"entities/.collection/definition.yaml": {Data: []byte("")},
+			"entities/$records/alice.yaml":         {Data: []byte("name: Alice\n")},
+		},
+		dupDir: "entities/$records",
+	}
+	_, err := loadFS(fsys, "test")
+	if err == nil || !strings.Contains(err.Error(), "duplicate ID") {
+		t.Fatalf("expected a duplicate ID error, got: %v", err)
 	}
 }
 

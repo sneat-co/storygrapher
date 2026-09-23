@@ -82,11 +82,7 @@ func (d *Diagnostic) MarshalJSON() ([]byte, error) {
 		if i > 0 {
 			buf.WriteByte(',')
 		}
-		key, err := MarshalCompact(p.Key)
-		if err != nil {
-			return nil, err
-		}
-		buf.Write(key)
+		buf.Write(marshalKeyCompact(p.Key))
 		buf.WriteByte(':')
 		val, err := MarshalCompact(p.Value)
 		if err != nil {
@@ -96,4 +92,16 @@ func (d *Diagnostic) MarshalJSON() ([]byte, error) {
 	}
 	buf.WriteByte('}')
 	return buf.Bytes(), nil
+}
+
+// marshalKeyCompact renders a diagnostic pair's key as compact JSON. Unlike
+// MarshalCompact(any), this can never fail: p.Key is always a Go string
+// (every diagnosticPair is built from a string literal — see set()), and
+// encoding/json can always encode a string; the failure modes that make
+// MarshalCompact's error return meaningful (channels, funcs, cyclic
+// references, NaN/Inf floats) do not apply to plain strings. So there is no
+// error branch here worth carrying (and leaving untested).
+func marshalKeyCompact(key string) []byte {
+	b, _ := MarshalCompact(key)
+	return b
 }

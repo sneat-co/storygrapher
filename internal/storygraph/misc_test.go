@@ -20,6 +20,22 @@ func TestMarshalPretty(t *testing.T) {
 	}
 }
 
+// A channel is genuinely unencodable — the one real way to reach
+// MarshalCompact/MarshalPretty/charLen's error branches (as opposed to an
+// unreachable branch a test would have to fake around).
+func TestMarshalErrorPaths(t *testing.T) {
+	unencodable := make(chan int)
+	if _, err := MarshalCompact(unencodable); err == nil {
+		t.Fatalf("expected an error encoding a channel")
+	}
+	if _, err := MarshalPretty(unencodable); err == nil {
+		t.Fatalf("expected an error encoding a channel")
+	}
+	if _, err := charLen(unencodable); err == nil {
+		t.Fatalf("expected an error encoding a channel")
+	}
+}
+
 func TestDiagnosticMarshalJSON(t *testing.T) {
 	d := newDiagnostic("unknown_reference", "error", "e1", "e1", "", "boom")
 	d.set("collection", "events")
@@ -49,6 +65,35 @@ func TestDiagnosticMarshalJSONDoesNotHTMLEscape(t *testing.T) {
 	escaped := "\\u0026"
 	if strings.Contains(string(out), escaped) {
 		t.Fatalf("diagnostic JSON must not HTML-escape '&' as %s, got: %s", escaped, out)
+	}
+}
+
+// set() upserts: a second call with an already-present key overwrites
+// rather than appending a duplicate pair. No production call site happens
+// to reuse a key today, but the overwrite branch is part of set()'s real
+// contract (every other set() call relies on running more than once being
+// safe across diagnostics that share the six newDiagnostic() keys), so it
+// is exercised directly rather than left untested.
+func TestDiagnosticSetOverwritesExistingKey(t *testing.T) {
+	d := newDiagnostic("x", "error", "", "", "", "first")
+	d.set("message", "second")
+	if got := d.getString("message"); got != "second" {
+		t.Fatalf("expected set() to overwrite an existing key, got %q", got)
+	}
+	if len(d.pairs) != 6 {
+		t.Fatalf("expected overwrite not to add a duplicate pair, got %d pairs", len(d.pairs))
+	}
+}
+
+// A channel value is genuinely unencodable — MarshalJSON must propagate
+// that failure for both a bad key... (which can't happen: keys are always
+// Go string literals) ...and a bad value, which callers do control (a
+// diagnostic's Value is `any`).
+func TestDiagnosticMarshalJSONPropagatesEncodeError(t *testing.T) {
+	d := newDiagnostic("x", "error", "", "", "", "ok")
+	d.set("bad", make(chan int))
+	if _, err := MarshalCompact(d); err == nil {
+		t.Fatalf("expected an error encoding a channel-valued diagnostic field")
 	}
 }
 
@@ -154,6 +199,44 @@ func TestExplainErrorPaths(t *testing.T) {
 	}
 	if _, err := Explain(g, "chapters/chapter-07"); err == nil {
 		t.Fatalf("expected an error for a non-facts/events collection")
+	}
+}
+
+func TestExplainSuccessWithEveryOptionalField(t *testing.T) {
+	g := &Graph{Collections: map[string]map[string]Record{
+		"events": {"e1": {
+			"id": "e1", "source": "diary", "source_kind": "primary", "source_ref": "p.12",
+			"derived_from": []any{"e0"},
+		}},
+	}}
+	resp, err := Explain(g, "events/e1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Source.Source == nil || *resp.Source.Source != "diary" {
+		t.Fatalf("expected source = diary, got %+v", resp.Source)
+	}
+	if resp.Source.SourceKind == nil || *resp.Source.SourceKind != "primary" {
+		t.Fatalf("expected source_kind = primary, got %+v", resp.Source)
+	}
+	if resp.Source.SourceRef == nil || *resp.Source.SourceRef != "p.12" {
+		t.Fatalf("expected source_ref = p.12, got %+v", resp.Source)
+	}
+	if len(resp.DerivedFrom) != 1 || resp.DerivedFrom[0] != "e0" {
+		t.Fatalf("expected derived_from = [e0], got %v", resp.DerivedFrom)
+	}
+}
+
+func TestExplainDerivedFromDefaultsToEmptySlice(t *testing.T) {
+	g := &Graph{Collections: map[string]map[string]Record{
+		"events": {"e1": {"id": "e1"}}, // no derived_from at all
+	}}
+	resp, err := Explain(g, "events/e1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.DerivedFrom == nil || len(resp.DerivedFrom) != 0 {
+		t.Fatalf("expected an empty (non-nil) derived_from slice, got %v", resp.DerivedFrom)
 	}
 }
 
@@ -282,5 +365,121 @@ func TestRankCandidatesEmptyQuery(t *testing.T) {
 	got := rankCandidates(entries, "", 5)
 	if len(got) != 2 {
 		t.Fatalf("expected both candidates back, got %v", got)
+	}
+}
+
+// Substring (not prefix) tier: no term of "middlename" starts with or is
+// started by "dle", but one contains it.
+func TestRankCandidatesSubstringTier(t *testing.T) {
+	entries := []candidateEntry{{ID: "x", Terms: []string{"middlename"}}}
+	got := rankCandidates(entries, "dle", 5)
+	if len(got) != 1 || got[0] != "x" {
+		t.Fatalf("expected the substring match back, got %v", got)
+	}
+}
+
+// An entry with zero terms never runs rankCandidates' inner loop, so best
+// stays at its -1 sentinel and falls back to levenshtein against the ID.
+func TestRankCandidatesEntryWithNoTermsFallsBackToID(t *testing.T) {
+	entries := []candidateEntry{{ID: "solo"}}
+	got := rankCandidates(entries, "solo", 5)
+	if len(got) != 1 || got[0] != "solo" {
+		t.Fatalf("expected the no-terms entry back via its ID, got %v", got)
+	}
+}
+
+// Two same-tier candidates with different edit distances: the sort
+// comparator's distance tie-break (not just its final ID tie-break) must
+// order the closer one first.
+func TestRankCandidatesOrdersBySameTierDistance(t *testing.T) {
+	// Neither term is a prefix/suffix or substring match for "alice" (both
+	// land in the fallback tier 2), so only the distance tie-break — not
+	// tier — can be what orders "near" ahead of "far".
+	entries := []candidateEntry{
+		{ID: "far", Terms: []string{"zzzzzzzzzz"}},
+		{ID: "near", Terms: []string{"alicx"}},
+	}
+	got := rankCandidates(entries, "alice", 5)
+	if len(got) != 2 || got[0] != "near" {
+		t.Fatalf("expected the closer edit-distance candidate first, got %v", got)
+	}
+}
+
+// Two candidates in different tiers: the comparator's tier check (not the
+// distance tie-break) must decide the order, even when the lower-tier entry
+// has a larger edit distance than the higher-tier one.
+func TestRankCandidatesOrdersByTierBeforeDistance(t *testing.T) {
+	entries := []candidateEntry{
+		{ID: "prefix-match", Terms: []string{"alice-anything"}}, // tier 0: prefix
+		{ID: "far-fallback", Terms: []string{"zzzzzzzzzz"}},     // tier 2: no match at all
+	}
+	got := rankCandidates(entries, "alice", 5)
+	if len(got) != 2 || got[0] != "prefix-match" {
+		t.Fatalf("expected the tier-0 prefix match first regardless of distance, got %v", got)
+	}
+}
+
+func TestLevenshteinEmptySecondString(t *testing.T) {
+	if got := levenshtein("abc", ""); got != 3 {
+		t.Fatalf("expected 3, got %d", got)
+	}
+}
+
+func TestWorldKnowledgeUnknownCharacterReturnsCandidates(t *testing.T) {
+	g := &Graph{Collections: map[string]map[string]Record{
+		"entities": {"alice": {"id": "alice"}},
+		"events":   {"e1": {"id": "e1"}},
+	}}
+	_, err := WorldKnowledge(g, "unknown-character", "e1")
+	if _, ok := err.(*NotFoundError); !ok {
+		t.Fatalf("expected *NotFoundError, got %T (%v)", err, err)
+	}
+}
+
+func TestWorldKnowledgeFiltersAndStates(t *testing.T) {
+	g := &Graph{Collections: map[string]map[string]Record{
+		"entities": {"alice": {"id": "alice"}},
+		"events": {
+			"queried-at": {"id": "queried-at", "world_at": "2018-06-01"},
+			"acquired":   {"id": "acquired", "world_at": "2018-09-01"},
+		},
+		"facts": {"rejected-fact": {"id": "rejected-fact", "status": "rejected"}},
+		"knowledge": {
+			// belongs to someone else: must not appear at all (line 52).
+			"not-alice": {"id": "not-alice", "knower_id": "bob", "fact_id": "rejected-fact"},
+			// alice's, but the underlying fact is rejected: must not appear (line 61).
+			"rejected": {"id": "rejected", "knower_id": "alice", "fact_id": "rejected-fact"},
+			// alice's, acquired *after* the queried world event: "not_yet_known" (line 72).
+			"future": {
+				"id": "future", "knower_id": "alice", "fact_id": "",
+				"acquired_in_event_id": "acquired",
+			},
+		},
+	},
+		Order: map[string][]string{"knowledge": {"not-alice", "rejected", "future"}},
+	}
+	resp, err := WorldKnowledge(g, "alice", "queried-at")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Knowledge) != 1 || resp.Knowledge[0].KnowledgeID != "future" {
+		t.Fatalf("expected only 'future' to remain, got %+v", resp.Knowledge)
+	}
+	if resp.Knowledge[0].State != "not_yet_known" {
+		t.Fatalf("expected state not_yet_known, got %q", resp.Knowledge[0].State)
+	}
+}
+
+func TestWorldKnowledgeEmptyResultIsNonNilSlice(t *testing.T) {
+	g := &Graph{Collections: map[string]map[string]Record{
+		"entities": {"alice": {"id": "alice"}},
+		"events":   {"e1": {"id": "e1"}},
+	}}
+	resp, err := WorldKnowledge(g, "alice", "e1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Knowledge == nil || len(resp.Knowledge) != 0 {
+		t.Fatalf("expected an empty (non-nil) knowledge slice, got %v", resp.Knowledge)
 	}
 }

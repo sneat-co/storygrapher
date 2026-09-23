@@ -1,0 +1,92 @@
+package storygraph
+
+import (
+	"io/fs"
+	"path"
+	"sort"
+
+	"github.com/sneat-co/storygrapher"
+	"gopkg.in/yaml.v3"
+)
+
+// templateDefinitions loads every embedded templates/story/<collection>/
+// .collection/definition.yaml (design review S11 / Part 2 issue 5: warn when
+// a story's own collection definitions weaken the starter template's
+// declared foreign keys).
+func templateDefinitions() (map[string]Definition, error) {
+	out := map[string]Definition{}
+	entries, err := fs.ReadDir(storygrapher.TemplateFS, "templates/story")
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		defPath := path.Join("templates/story", name, ".collection", "definition.yaml")
+		raw, err := fs.ReadFile(storygrapher.TemplateFS, defPath)
+		if err != nil {
+			continue // this template collection has no schema (e.g. none currently, but be tolerant)
+		}
+		var def Definition
+		if err := yaml.Unmarshal(raw, &def); err != nil {
+			return nil, err
+		}
+		out[name] = def
+	}
+	return out, nil
+}
+
+// profileDriftDiagnostics compares each of the project's collections against
+// the embedded template collection of the same name and reports where the
+// story's own definition dropped a declared foreign key
+// (profile_foreign_key_removed) or a whole column (profile_column_removed).
+// Both are warnings: they never change validate's exit code.
+func profileDriftDiagnostics(g *Graph) ([]*Diagnostic, error) {
+	templates, err := templateDefinitions()
+	if err != nil {
+		return nil, err
+	}
+	var issues []*Diagnostic
+	collections := sortedKeys(g.Definitions)
+	for _, collection := range collections {
+		template, ok := templates[collection]
+		if !ok {
+			continue
+		}
+		storyColumns := g.Definitions[collection].Columns
+		columnNames := sortedKeys(template.Columns)
+		for _, field := range columnNames {
+			templateColumn := template.Columns[field]
+			storyColumn, present := storyColumns[field]
+			if !present {
+				issues = append(issues, profileWarning("profile_column_removed", collection, field,
+					collection+"."+field+" is declared in the starter template but missing from this story's definition"))
+			}
+			if templateColumn.ForeignKey != "" {
+				if !present || storyColumn.ForeignKey != templateColumn.ForeignKey {
+					issues = append(issues, profileWarning("profile_foreign_key_removed", collection, field,
+						collection+"."+field+" dropped the template's foreign_key: "+templateColumn.ForeignKey))
+				}
+			}
+		}
+	}
+	return issues, nil
+}
+
+func profileWarning(code, collection, field, message string) *Diagnostic {
+	d := newDiagnostic(code, "warning", "", "", "", message)
+	d.set("collection", collection)
+	d.set("field", field)
+	return d
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}

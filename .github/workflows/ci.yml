@@ -1,0 +1,50 @@
+name: Go CI
+
+on:
+  # Scope push to main only; PR branches are covered by the pull_request
+  # trigger below. This avoids running every job twice on a PR (once for the
+  # branch push, once for the pull_request event).
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - '**'
+
+jobs:
+
+  strongo_workflow:
+    permissions:
+      contents: write
+    # Reusable Go CI workflow: go get/vet/build/test + golangci-lint. Pinned
+    # to an exact tag, not the moving @v1 tag (modeled on
+    # specscore/codegrapher's .github/workflows/ci.yml, which retired @v1 for
+    # drifting patch releases behind while still accepting inputs it did not
+    # implement).
+    uses: strongo/cicd/.github/workflows/workflow.yml@v1.14.17
+
+    with:
+      # This repository is private with no release automation (see the port's
+      # PR body): no version-bump/tag/release workflow exists to compete
+      # with, but disabling this explicitly documents that decision rather
+      # than leaving it to the shared workflow's default.
+      disable-version-bumping: true
+
+    secrets:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Fail fast on go.mod/go.sum drift. `-diff` only reports; it never rewrites
+  # go.mod, so unlike a mutating `go mod tidy` it cannot mask the drift it is
+  # meant to find.
+  go-mod-tidy:
+    name: go.mod is tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          # Must be >= this repo's go.mod `go` directive.
+          go-version: '1.27.0'
+          cache: true
+      - name: go mod tidy -diff
+        run: go mod tidy -diff

@@ -1,0 +1,7 @@
+{
+  "record": "events/ledger-found",
+  "source": {
+    "source": "chapter-09"
+  },
+  "derived_from": []
+}

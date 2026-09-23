@@ -1,0 +1,15 @@
+{
+  "character_id": "alice",
+  "at_world_event_id": "secret-revealed",
+  "knowledge": [
+    {
+      "knowledge_id": "alice-learns-secret",
+      "fact_id": "alice-knows-secret",
+      "state": "unknown",
+      "status": "canonical",
+      "source": "chapter-12",
+      "fact_status": "canonical",
+      "acquired_in_event_id": "secret-revealed"
+    }
+  ]
+}

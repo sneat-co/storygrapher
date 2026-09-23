@@ -1,0 +1,59 @@
+{
+  "query": {
+    "ids": [
+      "alice",
+      "bob"
+    ],
+    "resolved_ids": [
+      "alice",
+      "bob"
+    ],
+    "at_chapter": null,
+    "budget": 3,
+    "content_limit": 2000,
+    "char_budget": null
+  },
+  "records": {
+    "entities": [
+      {
+        "born": "1987-04-12",
+        "content": "Alice investigates the harbor fire and protects her brother.",
+        "id": "alice",
+        "kind": "character",
+        "name": "Alice Vale",
+        "status": "alive"
+      },
+      {
+        "born": "1992-06-08",
+        "content": "Bob concealed the ledger before his death.",
+        "id": "bob",
+        "kind": "character",
+        "name": "Bob Vale",
+        "status": "dead"
+      },
+      {
+        "content": "Mara is Alice’s former ally; their trust changes.",
+        "id": "mara",
+        "kind": "character",
+        "name": "Mara Quinn",
+        "status": "alive"
+      }
+    ],
+    "chapters": [],
+    "relationships": [],
+    "facts": [],
+    "events": [],
+    "scenes": [],
+    "knowledge": [],
+    "plotlines": [],
+    "questions": []
+  },
+  "metadata": {
+    "total_records": 21,
+    "returned_records": 3,
+    "truncated_count": 18,
+    "character_budget_omitted_records": 0,
+    "truncated_char_count": 0,
+    "content_evicted_records": 0
+  }
+}

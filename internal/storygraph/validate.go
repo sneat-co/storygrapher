@@ -1,0 +1,458 @@
+package storygraph
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// eventStatuses and factStatuses are the accepted authorial status vocabulary.
+// Part 2 issue 9 (design review M3 evidence): "rejected" is now accepted here
+// too — the Python original's validate() rejected it while context() already
+// filtered it out, and the spec's statuses-and-diagnostics AC requires
+// rejected alternatives to be expressible.
+var eventStatuses = map[string]bool{
+	"proposed": true, "accepted": true, "canonical": true,
+	"disputed": true, "deprecated": true, "rejected": true,
+}
+
+var factStatuses = eventStatuses
+
+func pathFor(g *Graph, collection, id string) string {
+	if p, ok := g.RecordPaths[RecordPath{collection, id}]; ok {
+		return p
+	}
+	return collection + "/" + id
+}
+
+func isEmptyValue(v any) bool {
+	if v == nil {
+		return true
+	}
+	if s, ok := v.(string); ok {
+		return s == ""
+	}
+	if list, ok := v.([]any); ok {
+		return len(list) == 0
+	}
+	return false
+}
+
+// validateSchema ports storygrapher/cli.py's validate_schema(): declared
+// foreign-key and required-field checks with no story-domain assumptions.
+// Part 2 issue 8 drops the Python original's hard-coded REFERENCES fallback
+// table entirely — a collection with no definition.yaml gets no foreign-key
+// or required-field checking, full stop, instead of falling back to a
+// hard-coded guess at its schema.
+func validateSchema(g *Graph) []*Diagnostic {
+	var issues []*Diagnostic
+	collections := sortedKeys(g.Collections)
+	for _, collection := range collections {
+		def := g.Definitions[collection]
+		declared := map[string]string{}
+		var declaredFields []string
+		for field, col := range def.Columns {
+			if col.ForeignKey != "" {
+				declared[field] = col.ForeignKey
+				declaredFields = append(declaredFields, field)
+			}
+		}
+		sort.Strings(declaredFields)
+		inScope := len(declared) > 0 || g.HasDefinition[collection]
+		if !inScope {
+			continue
+		}
+		for _, record := range g.ordered(collection) {
+			id := recordString(record, "id")
+			for _, field := range declaredFields {
+				target := declared[field]
+				for _, v := range values(record[field]) {
+					valStr := asString(v)
+					if _, ok := g.collection(target)[valStr]; ok {
+						continue
+					}
+					issue := newDiagnostic("unknown_reference", "error", id, id, "",
+						fmt.Sprintf("%s/%s.%s refers to missing %s/%s", collection, id, field, target, valStr))
+					issue.set("collection", collection)
+					issue.set("record_id", id)
+					issue.set("field", field)
+					issue.set("value", v)
+					issue.set("target_collection", target)
+					issue.set("path", pathFor(g, collection, id))
+					issues = append(issues, issue)
+				}
+			}
+			var requiredFields []string
+			for field, col := range def.Columns {
+				if col.Required {
+					requiredFields = append(requiredFields, field)
+				}
+			}
+			sort.Strings(requiredFields)
+			for _, field := range requiredFields {
+				if isEmptyValue(record[field]) {
+					issue := newDiagnostic("missing_required_field", "error", id, id, "",
+						fmt.Sprintf("%s/%s.%s is required", collection, id, field))
+					issue.set("collection", collection)
+					issue.set("record_id", id)
+					issue.set("field", field)
+					issue.set("path", pathFor(g, collection, id))
+					issues = append(issues, issue)
+				}
+			}
+		}
+	}
+	return issues
+}
+
+func requiredField(g *Graph, collection, field string) bool {
+	if len(g.Definitions) == 0 {
+		return true
+	}
+	col, ok := g.Definitions[collection].Columns[field]
+	return ok && col.Required
+}
+
+func worldAfter(event, earlier Record) bool {
+	eventAt := recordString(event, "world_at")
+	earlierAt := recordString(earlier, "world_at")
+	if eventAt == "" || earlierAt == "" {
+		return false
+	}
+	return eventAt > earlierAt
+}
+
+// Validate ports storygrapher/cli.py's validate(): schema checks plus the
+// story-specific integrity/warning rules.
+func Validate(g *Graph) ([]*Diagnostic, error) {
+	issues := validateSchema(g)
+
+	chapters := g.collection("chapters")
+	numbers := map[int]string{}
+	for _, ch := range g.ordered("chapters") {
+		id := recordString(ch, "id")
+		n, ok := ch["number"].(int)
+		switch {
+		case !ok || n < 1:
+			issues = append(issues, newDiagnostic("invalid_chapter_number", "error", id, "", "", "Chapter number must be positive"))
+		default:
+			if conflict, exists := numbers[n]; exists {
+				issues = append(issues, newDiagnostic("duplicate_chapter_number", "error", id, "", conflict,
+					fmt.Sprintf("Chapter number %d is duplicated", n)))
+			} else {
+				numbers[n] = id
+			}
+		}
+	}
+
+	rank := func(event Record) (int, int) {
+		ch := chapters[recordString(event, "chapter_id")]
+		number := -1
+		if n, ok := ch["number"].(int); ok {
+			number = n
+		}
+		order := -1
+		if o, ok := event["order"].(int); ok {
+			order = o
+		}
+		return number, order
+	}
+
+	deaths := map[string][]Record{}
+	destructions := map[string][]Record{}
+	events := g.collection("events")
+	for _, event := range g.ordered("events") {
+		id := recordString(event, "id")
+		action := recordString(event, "action")
+		if requiredField(g, "events", "status") && !eventStatuses[recordString(event, "status")] {
+			issues = append(issues, newDiagnostic("invalid_event_status", "error", "", id, "", "Event status is required"))
+		}
+		if requiredField(g, "events", "physical") {
+			if _, ok := event["physical"].(bool); !ok {
+				issues = append(issues, newDiagnostic("missing_physical_flag", "error", "", id, "", "Event physical flag must be boolean"))
+			}
+		}
+		actorID := recordString(event, "actor_id")
+		targetID := recordString(event, "target_id")
+		status := recordString(event, "status")
+		if action == "dies" && actorID != "" && status == "canonical" {
+			deaths[actorID] = append(deaths[actorID], event)
+		}
+		if action == "destroyed" && targetID != "" && status == "canonical" {
+			destructions[targetID] = append(destructions[targetID], event)
+		}
+		if worldAt := recordString(event, "world_at"); worldAt != "" {
+			if !isISODate(worldAt) {
+				issues = append(issues, newDiagnostic("invalid_world_date", "error", "", id, "", "Invalid world date: "+worldAt))
+			}
+		}
+	}
+
+	for _, actor := range g.ordered("entities") {
+		actorID := recordString(actor, "id")
+		var sequence []Record
+		for _, e := range g.ordered("events") {
+			if recordString(e, "actor_id") == actorID && recordString(e, "world_at") != "" {
+				sequence = append(sequence, e)
+			}
+		}
+		sort.SliceStable(sequence, func(i, j int) bool {
+			ni, oi := rank(sequence[i])
+			nj, oj := rank(sequence[j])
+			if ni != nj {
+				return ni < nj
+			}
+			return oi < oj
+		})
+		for i := 0; i+1 < len(sequence); i++ {
+			earlier, later := sequence[i], sequence[i+1]
+			frame := recordString(later, "frame")
+			if frame == "" {
+				frame = "ordinary"
+			}
+			if frame == "ordinary" && recordString(later, "world_at") < recordString(earlier, "world_at") {
+				issues = append(issues, newDiagnostic("world_time_reversal", "warning", actorID, recordString(later, "id"), recordString(earlier, "id"),
+					"Narrative order moves backward in world time; mark a flashback if intentional"))
+			}
+		}
+	}
+
+	for _, event := range g.ordered("events") {
+		id := recordString(event, "id")
+		actor := recordString(event, "actor_id")
+		physical, _ := event["physical"].(bool)
+		status := recordString(event, "status")
+		if deathList, ok := deaths[actor]; ok && physical && (status == "proposed" || status == "accepted" || status == "canonical") {
+			for _, death := range deathList {
+				if worldAfter(event, death) {
+					issues = append(issues, newDiagnostic("character_action_after_death", "error", actor, id, recordString(death, "id"),
+						fmt.Sprintf("%s performs a physical action after canonical death", actor)))
+				}
+			}
+		}
+		target := recordString(event, "target_id")
+		action := recordString(event, "action")
+		if destroyedList, ok := destructions[target]; ok && (action == "uses" || action == "takes") &&
+			(status == "proposed" || status == "accepted" || status == "canonical") {
+			for _, destroyed := range destroyedList {
+				restored := false
+				for _, e := range g.ordered("events") {
+					eAction := recordString(e, "action")
+					eStatus := recordString(e, "status")
+					if recordString(e, "target_id") == target && (eAction == "restored" || eAction == "replaced") &&
+						(eStatus == "accepted" || eStatus == "canonical") && worldAfter(e, destroyed) && worldAfter(event, e) {
+						restored = true
+						break
+					}
+				}
+				if worldAfter(event, destroyed) && !restored {
+					issues = append(issues, newDiagnostic("object_used_after_destruction", "error", target, id, recordString(destroyed, "id"),
+						fmt.Sprintf("%s is used after destruction without restoration", target)))
+				}
+			}
+		}
+	}
+
+	entities := g.collection("entities")
+	for _, fact := range g.ordered("facts") {
+		id := recordString(fact, "id")
+		subject := recordString(fact, "subject_id")
+		status := recordString(fact, "status")
+		if requiredField(g, "facts", "status") && !factStatuses[status] {
+			issues = append(issues, newDiagnostic("invalid_fact_status", "error", subject, "", "", "Invalid status on fact "+id))
+		}
+		predicate := recordString(fact, "predicate")
+		if (predicate == "knows" || predicate == "livesAt") && status == "canonical" {
+			value := recordString(fact, "value")
+			if _, ok := entities[value]; !ok {
+				issues = append(issues, newDiagnostic("unknown_fact_value", "error", subject, "", "", "Fact "+id+" value must name an entity"))
+			}
+		}
+		start := events[recordString(fact, "from_event_id")]
+		end := events[recordString(fact, "until_event_id")]
+		if start != nil && end != nil && recordString(start, "world_at") != "" && recordString(end, "world_at") != "" && worldAfter(start, end) {
+			issues = append(issues, newDiagnostic("invalid_temporal_range", "error", subject, recordString(start, "id"), recordString(end, "id"),
+				"Fact "+id+" starts after it ends"))
+		}
+	}
+
+	for _, rel := range g.ordered("relationships") {
+		id := recordString(rel, "id")
+		subject := recordString(rel, "subject_id")
+		start := events[recordString(rel, "from_event_id")]
+		end := events[recordString(rel, "until_event_id")]
+		if start != nil && end != nil && recordString(start, "world_at") != "" && recordString(end, "world_at") != "" && worldAfter(start, end) {
+			issues = append(issues, newDiagnostic("invalid_temporal_range", "error", subject, recordString(start, "id"), recordString(end, "id"),
+				"Relationship "+id+" starts after it ends"))
+		}
+	}
+
+	// Part 2 issue 4 (design review M5): a collection whose records
+	// directory looks non-empty but loaded zero records is an error.
+	for _, collection := range sortedKeys(g.Definitions) {
+		if len(g.collection(collection)) > 0 {
+			continue
+		}
+		dir := g.CollectionDirs[collection]
+		if !hasCandidateEntries(dir) {
+			continue
+		}
+		issue := newDiagnostic("empty_collection", "error", "", "", "",
+			fmt.Sprintf("%s has candidate record files in %s but loaded zero records", collection, dir))
+		issue.set("collection", collection)
+		issues = append(issues, issue)
+	}
+
+	// Part 2 issue 6 (design review M5): warn about an ID present in more
+	// than one collection.
+	issues = append(issues, ambiguousIDDiagnostics(g)...)
+
+	// Part 2 issue 5 (design review S11): warn when a story's own definition
+	// dropped a foreign key or column the starter template declares.
+	drift, err := profileDriftDiagnostics(g)
+	if err != nil {
+		return nil, err
+	}
+	issues = append(issues, drift...)
+
+	suppressible := map[string]bool{"world_time_reversal": true}
+	for _, issue := range issues {
+		for _, saved := range g.ordered("diagnostics") {
+			if recordString(saved, "code") != issue.Code {
+				continue
+			}
+			if recordString(saved, "proposed_event_id") != issue.getString("proposed_event") {
+				continue
+			}
+			savedConflict := recordString(saved, "conflicts_with_id")
+			if savedConflict != issue.getString("conflicts_with") {
+				continue
+			}
+			if recordString(saved, "status") != "resolved" {
+				continue
+			}
+			rationale := recordString(saved, "rationale")
+			if rationale == "" {
+				continue
+			}
+			issue.set("resolution", rationale)
+			issue.set("diagnostic_id", recordString(saved, "id"))
+			if suppressible[issue.Code] {
+				issue.set("suppressed", true)
+			}
+		}
+	}
+
+	sort.SliceStable(issues, func(i, j int) bool {
+		a, b := issues[i], issues[j]
+		if a.Code != b.Code {
+			return a.Code < b.Code
+		}
+		if a.getString("proposed_event") != b.getString("proposed_event") {
+			return a.getString("proposed_event") < b.getString("proposed_event")
+		}
+		return a.getString("entity") < b.getString("entity")
+	})
+	return issues, nil
+}
+
+// HasBlockingErrors reports whether validate's result should exit non-zero:
+// any un-suppressed error-severity diagnostic.
+func HasBlockingErrors(issues []*Diagnostic) bool {
+	for _, issue := range issues {
+		if issue.severity() == "error" {
+			if suppressed, ok := issue.get("suppressed"); ok {
+				if b, _ := suppressed.(bool); b {
+					continue
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
+func isISODate(s string) bool {
+	if len(s) != 10 || s[4] != '-' || s[7] != '-' {
+		return false
+	}
+	for i, c := range s {
+		if i == 4 || i == 7 {
+			continue
+		}
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	month := (int(s[5]-'0') * 10) + int(s[6]-'0')
+	day := (int(s[8]-'0') * 10) + int(s[9]-'0')
+	if month < 1 || month > 12 || day < 1 || day > 31 {
+		return false
+	}
+	return true
+}
+
+func hasCandidateEntries(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		if entry.IsDir() {
+			return true
+		}
+		if ext := filepath.Ext(name); ext == ".yaml" || ext == ".md" {
+			return true
+		}
+	}
+	return false
+}
+
+// Stats is the new `storygrapher stats` command (Part 2 issue 4): a record
+// count per declared collection.
+func Stats(g *Graph) map[string]int {
+	out := map[string]int{}
+	for collection := range g.Definitions {
+		out[collection] = len(g.collection(collection))
+	}
+	return out
+}
+
+// ambiguousIDDiagnostics implements Part 2 issue 6 (design review M5): warn
+// about every ID present in more than one collection.
+func ambiguousIDDiagnostics(g *Graph) []*Diagnostic {
+	owners := map[string][]string{}
+	for _, collection := range sortedKeys(g.Definitions) {
+		for _, id := range g.Order[collection] {
+			owners[id] = append(owners[id], collection)
+		}
+	}
+	var issues []*Diagnostic
+	for _, id := range sortedKeys(mapToSet(owners)) {
+		collections := owners[id]
+		if len(collections) < 2 {
+			continue
+		}
+		sorted := append([]string(nil), collections...)
+		sort.Strings(sorted)
+		issue := newDiagnostic("ambiguous_id", "warning", id, "", "",
+			fmt.Sprintf("%s is used in more than one collection: %s", id, strings.Join(sorted, ", ")))
+		issue.set("collections", sorted)
+		issues = append(issues, issue)
+	}
+	return issues
+}
+
+func mapToSet(m map[string][]string) map[string]struct{} {
+	out := make(map[string]struct{}, len(m))
+	for k := range m {
+		out[k] = struct{}{}
+	}
+	return out
+}

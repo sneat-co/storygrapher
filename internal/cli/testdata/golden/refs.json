@@ -1,0 +1,60 @@
+{
+  "id": "alice",
+  "references": [
+    {
+      "collection": "events",
+      "record_id": "alliance-renewed",
+      "field": "actor_id"
+    },
+    {
+      "collection": "events",
+      "record_id": "ledger-found",
+      "field": "actor_id"
+    },
+    {
+      "collection": "events",
+      "record_id": "secret-revealed",
+      "field": "actor_id"
+    },
+    {
+      "collection": "facts",
+      "record_id": "alice-knows-secret",
+      "field": "subject_id"
+    },
+    {
+      "collection": "facts",
+      "record_id": "alice-london",
+      "field": "subject_id"
+    },
+    {
+      "collection": "facts",
+      "record_id": "alice-paris",
+      "field": "subject_id"
+    },
+    {
+      "collection": "knowledge",
+      "record_id": "alice-learns-secret",
+      "field": "knower_id"
+    },
+    {
+      "collection": "plotlines",
+      "record_id": "hidden-truth",
+      "field": "entity_ids"
+    },
+    {
+      "collection": "relationships",
+      "record_id": "allies",
+      "field": "subject_id"
+    },
+    {
+      "collection": "relationships",
+      "record_id": "siblings",
+      "field": "subject_id"
+    },
+    {
+      "collection": "scenes",
+      "record_id": "secret-revelation",
+      "field": "pov_id"
+    }
+  ]
+}

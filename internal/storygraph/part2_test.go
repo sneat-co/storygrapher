@@ -1,0 +1,337 @@
+package storygraph
+
+// Regression tests for the Part 2 "identified issues" (design review
+// docs/reviews/design-review-2026-09-23.md and issue sneat-co/storygrapher#8's
+// "Quick hardening" list). Issue 2 (unknown/ambiguous IDs are errors) and
+// issue 3 (eviction drops prose before structure) are already covered by
+// story_test.go's ported alias/context-budget tests; this file covers the
+// remaining issues plus 2/3's edge cases.
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Issue 1 (design review M4): strip generated storygrapher:references blocks
+// on load. This is the real block format found in
+// trakhimenok/famines-castle/entities/close-friend/README.md (46% of loaded
+// content there, per the review) — reproduced verbatim as a regression case.
+func TestStripGeneratedBlocksRealCase(t *testing.T) {
+	content := "A pupil whose loyalty becomes costly; name and specific choices open.\n\n" +
+		"Readable profile: `characters/close-friend.md`. Development plan: `characters/plans/close-friend.md`.\n\n" +
+		"<!-- storygrapher:references:start -->\n" +
+		"## References\n\n" +
+		"- **Chapters:** [Friendships](../../chapters/05-friendships/README.md)\n" +
+		"- **Events:** [Friendships](../../events/friendships/README.md)\n\n" +
+		"<!-- storygrapher:references:end -->\n"
+
+	stripped, changed := stripGeneratedBlocks(content)
+	if !changed {
+		t.Fatalf("expected a generated block to be detected")
+	}
+	if strings.Contains(stripped, "storygrapher:references") {
+		t.Fatalf("generated block survived stripping: %q", stripped)
+	}
+	if strings.Contains(stripped, "## References") {
+		t.Fatalf("generated block body survived stripping: %q", stripped)
+	}
+	want := "A pupil whose loyalty becomes costly; name and specific choices open.\n\n" +
+		"Readable profile: `characters/close-friend.md`. Development plan: `characters/plans/close-friend.md`."
+	if stripped != want {
+		t.Fatalf("unexpected stripped content:\n got: %q\nwant: %q", stripped, want)
+	}
+}
+
+func TestStripGeneratedBlocksNoBlockIsNoOp(t *testing.T) {
+	content := "Plain profile text with no generated block."
+	stripped, changed := stripGeneratedBlocks(content)
+	if changed {
+		t.Fatalf("did not expect a change")
+	}
+	if stripped != content {
+		t.Fatalf("content must be unchanged: %q", stripped)
+	}
+}
+
+// readRecord must strip generated blocks on load (issue 1 end-to-end).
+func TestReadRecordStripsGeneratedBlockOnLoad(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "close-friend.md")
+	writeFile(t, path, "---\nkind: character\nname: Finn Doyle\n---\n"+
+		"A pupil whose loyalty becomes costly.\n\n"+
+		"<!-- storygrapher:references:start -->\n## References\n\n- x\n\n<!-- storygrapher:references:end -->\n")
+	record, err := readRecord(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, _ := record["content"].(string)
+	if strings.Contains(content, "storygrapher:references") {
+		t.Fatalf("expected generated block stripped, got: %q", content)
+	}
+	if content != "A pupil whose loyalty becomes costly." {
+		t.Fatalf("unexpected content: %q", content)
+	}
+}
+
+// Issue 4 (design review M5): empty_collection is an error when a declared
+// collection's records directory has candidate entries but zero records
+// loaded, and `stats` reports a count per collection.
+func TestEmptyCollectionDiagnosticAndStats(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+
+	// Break the events collection's name template so nothing matches, while
+	// leaving real .yaml files sitting in its records directory.
+	definition := filepath.Join(project, "data", "events", ".collection", "definition.yaml")
+	content := readFile(t, definition)
+	writeFile(t, definition, strings.Replace(content, "name: '{key}.yaml'", "name: '{key}.does-not-match'", 1))
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Collections["events"]) != 0 {
+		t.Fatalf("expected zero events to load, got %d", len(g.Collections["events"]))
+	}
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, i := range issues {
+		if i.Code == "empty_collection" && i.getString("collection") == "events" {
+			found = true
+			if i.severity() != "error" {
+				t.Fatalf("expected empty_collection to be an error, got %s", i.severity())
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected empty_collection for events, got %+v", codes(issues))
+	}
+
+	stats := Stats(g)
+	if stats["events"] != 0 {
+		t.Fatalf("expected events count 0, got %d", stats["events"])
+	}
+	if stats["entities"] == 0 {
+		t.Fatalf("expected entities count > 0")
+	}
+}
+
+func TestEmptyCollectionNotReportedWhenDirectoryIsGenuinelyEmpty(t *testing.T) {
+	g := loadSample(t)
+	// diagnostics has zero records in the sample and its records directory
+	// genuinely has no candidate entries — no empty_collection diagnostic.
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range issues {
+		if i.Code == "empty_collection" {
+			t.Fatalf("did not expect empty_collection for a genuinely empty directory: %+v", i)
+		}
+	}
+}
+
+// Issue 5 (design review S11): warn when a story's own collection definition
+// dropped a foreign key (or a whole column) the starter template declares.
+func TestProfileDriftDiagnostics(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+
+	// The ashes plotlines definition matches the template's foreign keys;
+	// drop entity_ids entirely to exercise both diagnostics — this is the
+	// same shape as the real S11 finding (Famine's Castle dropped its
+	// plotline foreign keys the same way; verified separately against a copy
+	// of that repository, see the PR body's parity evidence).
+	definition := filepath.Join(project, "data", "plotlines", ".collection", "definition.yaml")
+	content := readFile(t, definition)
+	content = strings.Replace(content, "  entity_ids:\n    type: any\n    required: false\n    foreign_key: entities\n", "", 1)
+	writeFile(t, definition, content)
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fkRemoved, columnRemoved []string
+	for _, i := range issues {
+		if i.Code == "profile_foreign_key_removed" && i.getString("collection") == "plotlines" {
+			fkRemoved = append(fkRemoved, i.getString("field"))
+			if i.severity() != "warning" {
+				t.Fatalf("expected a warning, got %s", i.severity())
+			}
+		}
+		if i.Code == "profile_column_removed" && i.getString("collection") == "plotlines" {
+			columnRemoved = append(columnRemoved, i.getString("field"))
+		}
+	}
+	if !contains(fkRemoved, "entity_ids") {
+		t.Errorf("expected profile_foreign_key_removed for plotlines.entity_ids, got %v", fkRemoved)
+	}
+	if !contains(columnRemoved, "entity_ids") {
+		t.Errorf("expected profile_column_removed for plotlines.entity_ids (fully dropped), got %v", columnRemoved)
+	}
+}
+
+// Issue 6 (design review M5): warn about an ID present in more than one
+// collection.
+func TestAmbiguousIDDiagnostic(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+	// Give a chapter the same id as an existing entity ("alice").
+	writeFile(t, filepath.Join(project, "data", "chapters", "$records", "alice.md"),
+		"---\nnumber: 99\ntitle: Alice's chapter\n---\nCollides with the alice entity id.\n")
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, i := range issues {
+		if i.Code == "ambiguous_id" && i.getString("entity") == "alice" {
+			found = true
+			if i.severity() != "warning" {
+				t.Fatalf("expected a warning, got %s", i.severity())
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected ambiguous_id for alice, got %+v", codes(issues))
+	}
+}
+
+// Issue 7: `refs ID` reverse references, both declared-foreign-key and
+// content-mention.
+func TestRefs(t *testing.T) {
+	g := loadSample(t)
+	result, err := Refs(g, "ledger")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, ref := range result.References {
+		if ref.Collection == "events" && ref.RecordID == "ledger-found" && ref.Field == "target_id" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected events/ledger-found.target_id in refs, got %+v", result.References)
+	}
+}
+
+func TestRefsContentMention(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+	writeFile(t, filepath.Join(project, "data", "entities", "$records", "mentions-alice.md"),
+		"---\nkind: character\nname: Someone\n---\nSee `entities/alice` for background.\n")
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Refs(g, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, ref := range result.References {
+		if ref.Collection == "entities" && ref.RecordID == "mentions-alice" && ref.Field == "content" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected content mention reference, got %+v", result.References)
+	}
+}
+
+func TestRefsUnknownIDReturnsCandidates(t *testing.T) {
+	g := loadSample(t)
+	_, err := Refs(g, "alcie")
+	if err == nil {
+		t.Fatalf("expected an error for an unknown id")
+	}
+	nf, ok := err.(*NotFoundError)
+	if !ok {
+		t.Fatalf("expected *NotFoundError, got %T", err)
+	}
+	if !contains(nf.Candidates, "alice") {
+		t.Fatalf("expected alice among candidates, got %v", nf.Candidates)
+	}
+}
+
+// Issue 9 (design review M3 evidence): validate must accept "rejected" as an
+// event/fact status — the Python original rejected it while context()
+// already filtered it, contradicting the statuses-and-diagnostics AC.
+func TestRejectedStatusIsAcceptedByValidate(t *testing.T) {
+	g := loadSample(t)
+	g.Collections["events"]["bob-death"]["status"] = "rejected"
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if codes(issues)["invalid_event_status"] {
+		t.Fatalf("expected rejected to be a valid event status")
+	}
+	g.Collections["facts"]["alice-london"]["status"] = "rejected"
+	issues, err = Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if codes(issues)["invalid_fact_status"] {
+		t.Fatalf("expected rejected to be a valid fact status")
+	}
+}
+
+// Issue 3 edge case: when the character budget is smaller than the minimum
+// possible response, BoundedContext still reports the same
+// "character budget too small; minimum is N" error the Python original did.
+func TestCharBudgetTooSmallError(t *testing.T) {
+	g := loadSample(t)
+	tiny := 5
+	_, err := BoundedContext(g, []string{"alice"}, nil, nil, 2000, &tiny)
+	if err == nil {
+		t.Fatalf("expected an error")
+	}
+	if !strings.Contains(err.Error(), "character budget too small; minimum is") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+// Issue 2 edge case: explain() with a missing record returns candidates too.
+func TestExplainUnknownRecordCandidates(t *testing.T) {
+	g := loadSample(t)
+	_, err := Explain(g, "events/ledgr-found")
+	nf, ok := err.(*NotFoundError)
+	if !ok {
+		t.Fatalf("expected *NotFoundError, got %T (%v)", err, err)
+	}
+	if !contains(nf.Candidates, "ledger-found") {
+		t.Fatalf("expected ledger-found among candidates, got %v", nf.Candidates)
+	}
+}
+
+func TestKnowledgeUnknownEventCandidates(t *testing.T) {
+	g := loadSample(t)
+	_, err := WorldKnowledge(g, "alice", "secret-reveled")
+	nf, ok := err.(*NotFoundError)
+	if !ok {
+		t.Fatalf("expected *NotFoundError, got %T (%v)", err, err)
+	}
+	if !contains(nf.Candidates, "secret-revealed") {
+		t.Fatalf("expected secret-revealed among candidates, got %v", nf.Candidates)
+	}
+}

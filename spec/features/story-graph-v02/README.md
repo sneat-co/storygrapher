@@ -13,7 +13,7 @@ status: Draft
 
 Separate world events from ordered beats, give facts in-world truth and holder stances, use one authorial status vocabulary, strip generated References on load, and make `storygrapher validate` the single verdict with unambiguous references. Partial and relative world time and lifespans are included because the beat time model depends on them.
 
-This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided fifteen format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
+This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided sixteen format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
 
 ## Problem
 
@@ -139,7 +139,7 @@ The spec author's detail of that decision:
 - Questions carry a separate lifecycle field, `state: open | resolved | dropped` (required). It records whether the decision is still pending.
 - In-world epistemics move to `truth` and `held_by` (M2). `disputed` is no longer a status.
 - Per-field provisionality: `provisional: [name, …]` lists fields whose values are still proposed while the record's `status` is higher. It replaces `name_status: proposed`, which is `legacy_field` (error). A listed field that the record does not have gets `unknown_provisional_field` (warning).
-- The validator accepts exactly this vocabulary on every collection. Any other value is `invalid_status` (error). The v0.1 values `planned`, `candidate`, `disputed`, `deprecated` and a question's `status: open` are reported as `legacy_status`, with the migration hint from [Migration](#migration). Where `deprecated` goes is not covered by the decision; see [open question 1](#1-where-does-v01-deprecated-go).
+- The validator accepts exactly this vocabulary on every collection. Any other value is `invalid_status` (error). The v0.1 values `planned`, `candidate`, `disputed`, `deprecated` and a question's `status: open` are reported as `legacy_status`, with the migration hint from [Migration](#migration). Where `deprecated` goes: **Decided (founder, 2026-09-23),** chosen option "Replaced → superseded, else ask": "If the record points to its replacement, it becomes superseded (with superseded_by). Otherwise the migration lists it for you to choose rejected or superseded. No guessing." A record "points to its replacement" when it already carries a `superseded_by` value; that reading is the spec author's, because v0.1 defines no replacement field.
 
 ### M4. Generated References are a tolerated region; one link representation
 
@@ -246,7 +246,7 @@ v0.2 has no compatibility window. A v0.1-only field or collection is a validatio
 | `scenes` collection | `legacy_collection` | Beats in the scene's chapter. |
 | Status `planned`, `candidate`, `disputed`, `deprecated`; question `status: open` | `legacy_status` | M3 migration. |
 
-Each finding names the record, the field and the migration step. The legacy loaders (`data/`, the `$records` default and the hard-coded `REFERENCES` table) are removed; a v0.1 layout does not load. `actor_id`, `target_id` and `participant_ids` are not legacy: they stay valid v0.2 fields, read through the S-2 role mapping, because replacing them is review S-3.
+Each finding names the record, the field and the migration step. The legacy loaders (`data/`, the `$records` default and the hard-coded `REFERENCES` table) are removed; a v0.1 layout does not load. Spec author's reading, not a founder decision: `actor_id`, `target_id` and `participant_ids` are not legacy. They stay valid v0.2 fields, read through the S-2 role mapping, because replacing them is review S-3. Treating `world_at` as a legacy field rather than an alias is likewise the spec author's reading of decision 11. Both are listed under [Open Questions](#open-questions) for founder review.
 
 **Migration command.** `storygrapher migrate` (or an equivalent single step in the same binary) converts a v0.1 story to v0.2 in one run:
 
@@ -535,7 +535,7 @@ Existing facts get **no default `truth`**. Every step marked *author judgement* 
 | --- | --- | --- |
 | M1 | Each "Proposed order · Presentation · POV · Location · Event" line becomes a beat entry in list order, and the heading gains `{#id}` (the ID is a slug of the heading). Chapter `number` values become `outline.yaml`. Event `chapter_id`/`order` are removed. Event `frame` moves to the depicting beat. A `scenes` collection becomes beats in its chapter. The Ashes sample's five chapters are rewritten. | Placement of beats whose order is open (`03-first-meals`, story report J9) becomes `placement: undecided` or a position. `narrated_during` anchors for flashbacks. Chapter ID renames. Relative time for events that only had a presentation position (`director-records-first-refusal`). |
 | M2 | Each `knowledge` record becomes one `held_by` entry. `revealed_in_*` values become beat `reveals` where a beat exists in that chapter. | Every fact is classified: an in-world proposition (set `truth`); a claim by someone in the world, which becomes a stance on a separate proposition (`no-force-claim`, `public-purpose`, `director-claimed-distinction`); or story metadata that is not an in-world proposition (`working-title`, `period`), which moves to a story-level record (story report J6). Stances for the prose asymmetries. |
-| M3 | `planned` and `candidate` become `proposed` (decided). Question `status: open` becomes `state: open` plus `status: accepted`. `name_status: proposed` becomes `provisional: [name]`. The boilerplate "Candidate progression, not settled canon." strings are removed. | `disputed` becomes `truth: ambiguous` or `truth: undecided` (decided that it moves to truth; which value is the author's choice per fact). `deprecated`: see [open question 1](#1-where-does-v01-deprecated-go). The story README's redefinition of `accepted` is removed once the author agrees with the M3 definition. |
+| M3 | `planned` and `candidate` become `proposed` (decided). Question `status: open` becomes `state: open` plus `status: accepted`. `name_status: proposed` becomes `provisional: [name]`. `deprecated` with a `superseded_by` value becomes `superseded` (decision 16). The boilerplate "Candidate progression, not settled canon." strings are removed. | `disputed` becomes `truth: ambiguous` or `truth: undecided` (decided that it moves to truth; which value is the author's choice per fact). `deprecated` without a `superseded_by` value is listed for the author to choose `rejected` or `superseded` (decision 16). The story README's redefinition of `accepted` is removed once the author agrees with the M3 definition. |
 | M4 | Generated blocks stay (decided). "Linked …: `x`" lines become `[[x]]` (typed when `x` clashes). | `EDITORIAL_REFS` entries become front-matter references or prose mentions, and the generator reads those instead of its table. Prose restatements of structured facts are replaced by links (record 5). |
 | M5 | Bare references to clashing IDs become typed: 7 today, 6 if the sugar cubes merge (decision 10: no renames are needed today). Profile foreign keys the story dropped are either restored or opted out explicitly. | Whether to rename any clashing ID. |
 | Entity folders | `artifacts/pupil-files/cian-byrne` becomes `entities/protagonist/documents/pupil-file` (its `pupil_id` is dropped as derived), and `pupil_file_id` is rewritten. Sub-collection definitions are created from the old collection definitions. | Merging the two sugar cubes (J3). A home for each food item and for `alumni-gallery`. The kinds of former artifacts. |
@@ -712,7 +712,7 @@ Given events with and without `physical`, when validation runs, then an absent `
 
 ### AC: one-shot-migration
 
-Given a copy of Famine's Castle at a v0.1 revision, when `storygrapher migrate --dry-run` runs, then nothing is written, and it reports the mechanical changes and the author-judgement items. When `storygrapher migrate` runs, then every mechanical step is applied, every remaining item is listed with its record, field and question (including each fact without `truth`), and it exits non-zero. A second run changes no file. After the listed items are answered, `storygrapher validate` reports no `legacy_field`, `legacy_collection` or `legacy_status` finding.
+Given a copy of Famine's Castle at a v0.1 revision, when `storygrapher migrate --dry-run` runs, then nothing is written, and it reports the mechanical changes and the author-judgement items. When `storygrapher migrate` runs, then every mechanical step is applied, every remaining item is listed with its record, field and question (including each fact without `truth`), and it exits non-zero. A `deprecated` record with a `superseded_by` value becomes `superseded`; one without it is listed for the author to choose `rejected` or `superseded`. A second run changes no file. After the listed items are answered, `storygrapher validate` reports no `legacy_field`, `legacy_collection` or `legacy_status` finding.
 
 ### AC: v01-layout-rejected
 
@@ -724,17 +724,14 @@ Given a fixture made of the six after-forms in [Before and after](#before-and-af
 
 ## Open Questions
 
-The founder decided fifteen questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, breaking v0.1 fields now, missing `truth` as an error, which stance clashes are errors, the lifespan rule's roles and frames, and `knows` against `truth`. They are recorded in [Behavior](#behavior). The question below is still open. Its recommendation is the spec author's.
+The founder decided sixteen questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, breaking v0.1 fields now, missing `truth` as an error, which stance clashes are errors, the lifespan rule's roles and frames, `knows` against `truth`, and where v0.1 `deprecated` goes. They are recorded in [Behavior](#behavior) and marked **Decided (founder, 2026-09-23)**. No founder question remains open.
 
-### 1. Where does v0.1 `deprecated` go?
+### Spec-author readings awaiting founder review
 
-- **Question.** Decision 7 maps `disputed`, `planned` and `candidate`, but not `deprecated`. Where does it go?
-- **Example.** No Famine's Castle record uses `deprecated` today. The v0.1 templates and validator accept it on events and facts.
-- **Options.**
-  - (a) `superseded` (with `superseded_by`) when a replacement exists, otherwise `rejected`, chosen by the author.
-  - (b) Always `rejected`.
-- **Blocks.** Only the migration hint for `legacy_status`.
-- **Recommendation: (a).** It keeps the replacement link when there is one, which is what `superseded` exists for.
+These two items are the spec author's readings of decision 11 ("Break now"). They are proposals, not founder decisions.
+
+- **`world_at` is rejected as a legacy field.** The review's S-1 keeps `world_at` as an alias of a full-precision `when`. This spec reads "v0.2 rejects old fields immediately" as covering it too: `world_at` is `legacy_field` (error) and `storygrapher migrate` rewrites it to `when`. The alternative is to keep the alias, at the cost of one compatibility path.
+- **`actor_id`, `target_id` and `participant_ids` stay valid.** They are v0.1 fields, but replacing them with `participants` is review S-3, which is out of scope. This spec keeps them as v0.2 fields and maps them to roles for the lifespan rule. The alternative is to bring S-3 into v0.2 so that `migrate` rewrites them to `participants`.
 
 ### Divergences from the review
 

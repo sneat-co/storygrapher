@@ -173,6 +173,79 @@ func TestEmptyCollectionNotReportedForCollectionsOwnReadme(t *testing.T) {
 	}
 }
 
+// Round-2 review major #1's exact repro: a story's questions were
+// physically reorganized from flat "$records/<id>.md" files into
+// item-folder "$records/<id>/README.md" folders, but the collection
+// definition still declares the flat "{key}.md" record_file.name — nobody
+// updated it to match. hasCandidateEntries' declared-pattern glob alone
+// finds nothing in that shape (design review S9's exact layout-mismatch
+// gap); the item-folder fallback scan in hasLayoutMismatchCandidates must
+// still catch it so `validate` doesn't silently report zero issues while
+// `stats` reports questions: 0.
+func TestEmptyCollectionDetectsItemFolderLayoutMismatch(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+
+	recordsDir := filepath.Join(project, "data", "questions", "$records")
+	entries, err := os.ReadDir(recordsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := 0
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+			continue
+		}
+		id := strings.TrimSuffix(entry.Name(), ".md")
+		itemDir := filepath.Join(recordsDir, id)
+		if err := os.MkdirAll(itemDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		content := readFile(t, filepath.Join(recordsDir, entry.Name()))
+		writeFile(t, filepath.Join(itemDir, "README.md"), content)
+		if err := os.Remove(filepath.Join(recordsDir, entry.Name())); err != nil {
+			t.Fatal(err)
+		}
+		moved++
+	}
+	if moved == 0 {
+		t.Fatalf("expected at least one question record to move into an item folder")
+	}
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Collections["questions"]) != 0 {
+		t.Fatalf("expected zero questions to load under the mismatched layout, got %d", len(g.Collections["questions"]))
+	}
+	stats := Stats(g)
+	if stats["questions"] != 0 {
+		t.Fatalf("expected stats questions=0, got %d", stats["questions"])
+	}
+
+	issues, err := Validate(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, i := range issues {
+		if i.Code == "empty_collection" && i.getString("collection") == "questions" {
+			found = true
+			if i.severity() != "error" {
+				t.Fatalf("expected empty_collection to be an error, got %s", i.severity())
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected empty_collection for questions under an item-folder layout mismatch, got %+v", codes(issues))
+	}
+	if !HasBlockingErrors(issues) {
+		t.Fatalf("expected the layout mismatch to block (exit 1), like it did before the regression")
+	}
+}
+
 // Issue 5 (design review S11): warn when a story's own collection definition
 // dropped a foreign key (or a whole column) the starter template declares.
 func TestProfileDriftDiagnostics(t *testing.T) {

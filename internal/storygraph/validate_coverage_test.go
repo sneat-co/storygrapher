@@ -2,6 +2,7 @@ package storygraph
 
 import (
 	"errors"
+	"io/fs"
 	"testing"
 	"testing/fstest"
 )
@@ -148,6 +149,47 @@ func TestHasCandidateEntriesSkipsOwnReadme(t *testing.T) {
 	}
 	if has {
 		t.Fatalf("expected the collection's own README.md to be skipped")
+	}
+}
+
+// hasLayoutMismatchCandidates' item-folder fallback (round-2 review major
+// #1): a sibling subdirectory that is neither the records dir itself nor an
+// item folder (no record.yaml/README.md inside it) must not stop the scan
+// early — the loop keeps looking at the rest of scanDir's entries.
+func TestHasLayoutMismatchCandidatesSkipsNonItemSubdirectory(t *testing.T) {
+	fsys := fstest.MapFS{
+		"story/other/notes.txt": {Data: []byte("")}, // a subdir, but not an item folder
+	}
+	if hasLayoutMismatchCandidates(fsys, "story", "story/$records") {
+		t.Fatalf("expected a non-item-folder subdirectory to be skipped, not treated as a candidate")
+	}
+}
+
+// erroringReadDirFS wraps an fstest.MapFS and fails ReadDir for exactly one
+// path. A real fs.FS can't produce a directory entry (from its parent's own
+// ReadDir) that then errors on its own ReadDir, so — like duplicateEntryFS
+// in loader_test.go — this exists solely to exercise hasAnyFile's own
+// ReadDir-error branch against a misbehaving fs.FS, not a scenario disk I/O
+// could really produce.
+type erroringReadDirFS struct {
+	fstest.MapFS
+	errDir string
+}
+
+func (e erroringReadDirFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	if name == e.errDir {
+		return nil, errors.New("simulated read error")
+	}
+	return e.MapFS.ReadDir(name)
+}
+
+func TestHasAnyFileReturnsFalseOnReadDirError(t *testing.T) {
+	fsys := erroringReadDirFS{
+		MapFS:  fstest.MapFS{"story/item/record.yaml": {Data: []byte("")}},
+		errDir: "story/item",
+	}
+	if hasAnyFile(fsys, "story/item", "record.yaml", "README.md") {
+		t.Fatalf("expected a ReadDir error to be treated as no match, not a crash or a false positive")
 	}
 }
 

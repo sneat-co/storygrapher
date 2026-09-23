@@ -2,6 +2,7 @@ package storygraph
 
 import (
 	"fmt"
+	"io/fs"
 	"path"
 	"sort"
 	"strings"
@@ -450,7 +451,104 @@ func hasCandidateEntries(g *Graph, collection string) (bool, error) {
 		}
 		return true, nil
 	}
+
+	// The glob above only ever looks for files matching the collection's
+	// own *declared* record_file.name shape, directly in dir. Round-2
+	// review major #1: when a story's records have been physically
+	// reorganized into an item-folder layout ("<id>/README.md" or
+	// "<id>/record.yaml", the shapes this repository's own artifact
+	// categories use — see SKILL.md's "Artifact categories" section) that
+	// the collection definition was never updated to declare, that glob
+	// finds nothing — silently, even though the layout mismatch is exactly
+	// what this diagnostic exists to catch (design review S9). Scan both
+	// the records dir and the collection's own base dir (they can differ,
+	// and a writer can misplace records directly under either one) one
+	// level deep for a plausible item folder or loose record-shaped file,
+	// without requiring it to match the declared template at all.
+	base := g.CollectionBaseDirs[collection]
+	for _, scanDir := range dedupNonEmptyDirs(dir, base) {
+		if hasLayoutMismatchCandidates(g.FS, scanDir, dir) {
+			return true, nil
+		}
+	}
 	return false, nil
+}
+
+// dedupNonEmptyDirs returns dirs with empty strings and duplicates removed,
+// preserving order — dir and base are frequently identical
+// (record_file.records_dir: '.'), and base is empty for the synthetic
+// *Graph literals some tests build without populating CollectionBaseDirs.
+func dedupNonEmptyDirs(dirs ...string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(dirs))
+	for _, d := range dirs {
+		if d == "" || seen[d] {
+			continue
+		}
+		seen[d] = true
+		out = append(out, d)
+	}
+	return out
+}
+
+// hasLayoutMismatchCandidates scans scanDir's immediate entries — not the
+// declared record_file.name pattern — for anything that plausibly belongs
+// to this collection regardless of whether it matches the definition: a
+// loose .yaml/.yml/.md file (other than the collection's own top-level
+// README.md, which — like hasCandidateEntries' main glob above — is
+// documentation, not a record), or a subdirectory (other than a dotdir or
+// the records dir itself, when scanning the base dir) containing its own
+// record.yaml or README.md. Like globRecords (graph.go), it never
+// distinguishes ReadDir error causes — an absent or unreadable directory
+// simply has no candidates — so, also like globRecords, it reports no
+// error of its own.
+func hasLayoutMismatchCandidates(fsys fs.FS, scanDir, recordsDir string) bool {
+	entries, err := fs.ReadDir(fsys, scanDir)
+	if err != nil {
+		return false // directory absent: no candidates from this branch
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if len(name) > 0 && name[0] == '.' {
+			continue // dotfile/dotdir, e.g. .collection
+		}
+		entryPath := path.Join(scanDir, name)
+		if entry.IsDir() {
+			if entryPath == recordsDir {
+				continue // scanned separately; don't re-descend into it here
+			}
+			if hasAnyFile(fsys, entryPath, "record.yaml", "README.md") {
+				return true
+			}
+			continue
+		}
+		if name == "README.md" {
+			continue // the collection's own top-level documentation
+		}
+		switch path.Ext(name) {
+		case ".yaml", ".yml", ".md":
+			return true
+		}
+	}
+	return false
+}
+
+// hasAnyFile reports whether dir directly contains any of names.
+func hasAnyFile(fsys fs.FS, dir string, names ...string) bool {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return false // directory absent/unreadable: nothing to find
+	}
+	want := map[string]bool{}
+	for _, name := range names {
+		want[name] = true
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && want[entry.Name()] {
+			return true
+		}
+	}
+	return false
 }
 
 // Stats is the new `storygrapher stats` command (Part 2 issue 4): a record

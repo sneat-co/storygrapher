@@ -585,10 +585,18 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 
 		// Review finding #1: dropping whole records above may have freed
 		// enough room that some earlier content-eviction was unnecessary.
-		// Restore in forward order (the reverse of evictedContents' eviction
-		// order, i.e. earliest-considered records first) while it still fits;
-		// a record already dropped from the response entirely is harmless to
-		// "restore" here — the mutation just never reaches the output.
+		// Restore in forward response order — the reverse of the stripping
+		// loop above, which walked popOrder (reverse response order) and
+		// appended to evictedContents as it went, so evictedContents' last
+		// entry is the record stripped last (most recently evicted), and it
+		// is also the earliest record in response order. Round-2 review
+		// item #10 caught this comment previously claiming the opposite
+		// ("earliest-considered records first" — backwards: the
+		// earliest-considered record during stripping, popOrder[0], is
+		// actually the *latest* in response order and gets restored last
+		// here, not first). A record already dropped from the response
+		// entirely is harmless to "restore" here — the mutation just never
+		// reaches the output.
 		for i := len(evictedContents) - 1; i >= 0; i-- {
 			e := evictedContents[i]
 			e.record["content"] = e.original

@@ -64,15 +64,17 @@ The founder chose each option below from a multiple-choice question on 2026-09-2
 
 ### Findings and exit codes
 
-Unless stated otherwise, a validator finding is reported by `storygrapher validate` with a stable `code`, a `severity` (`error`, `warning`, `info`), the typed record reference (`collection/id`) and field, evidence references and, where applicable, `candidates`. `validate` exits 0 with no errors, 1 with at least one error, and 2 on usage or load failure.
+Spec author's proposal: unless stated otherwise, a validator finding is reported by `storygrapher validate` with a stable `code`, a `severity` (`error`, `warning`, `info`), the typed record reference (`collection/id`) and field, evidence references and, where applicable, `candidates`. `validate` exits 0 with no errors, 1 with at least one error, and 2 on usage or load failure.
 
 ### M1. Events are world occurrences; beats are ordered presentation
 
-**Events.** An event is a world occurrence. It has participants with roles (the S-3 `participants` shape, see [S-2](#s-2-lifespans-replace-verb-rules-and-physical)), a world `location`, world time ([S-1](#s-1-partial-and-relative-world-time)), `status`, `source` and optional `content`. `frame` is removed from events.
+**Events.** An event is a world occurrence. It has participants (`actor_id`, `target_id` and `participant_ids`, or the S-3 `participants` shape, read as roles; see [S-2](#s-2-lifespans-replace-verb-rules-and-physical)), a world `location`, world time ([S-1](#s-1-partial-and-relative-world-time)), `status`, `source` and optional `content`. `frame` is removed from events.
 
 **Decided (founder, 2026-09-23, decision 9),** "Events world-only": "An event says what happened, who, where and when in the story world. Which chapter shows it comes from the beats that depict it (a derived 'first shown in'). chapter_id/order become optional now and are removed after migration; the validator warns when an event is depicted by no beat."
 
 **Decided (founder, 2026-09-23, decision 18),** "Break now wins": "In v0.2, an event's chapter_id/order are errors straight away; the migration removes them in the same release (Famine's Castle is migrated together). One rule, no in-between state."
+
+Spec author's detail:
 
 - **First shown in** is derived: it is the chapter of the earliest placed beat, in narrative order, whose `depicts` lists the event. It is never stored. An event depicted only by unplaced beats has no "first shown in".
 - A stored `chapter_id` or `order` on an event is `legacy_field` (error), per decision 18. The migration removes both in the same release.
@@ -80,7 +82,9 @@ Unless stated otherwise, a validator finding is reported by `storygrapher valida
 
 **Beats.** **Decided (founder, 2026-09-23, decision 1),** "In the chapter file": each chapter's planning file lists its beats; a beat's position in the list is its order. No scenes collection.
 
-**Decided (founder, 2026-09-23, decision 2),** "List in front matter": a structured `beats:` list in chapter front matter; the prose below keeps one heading per beat matched by ID (for example `### The crossing {#crossing-memory}`, shown in the option's preview); the validator checks them 1:1. GitHub renders `{#id}` literally in the heading. That is an accepted consequence of the chosen syntax, not a separate decision.
+**Decided (founder, 2026-09-23, decision 2),** "List in front matter": a structured `beats:` list in chapter front matter; the prose below keeps one heading per beat matched by ID (e.g. `### The crossing {#crossing-memory}`), validator checks 1:1.
+
+The founder saw that example heading in the chosen option's preview. GitHub renders `{#id}` literally in the heading. That is an accepted consequence of the chosen syntax, not a separate decision.
 
 Spec author's detail. Beat fields (types and targets are in the [v0.2 profile](#the-v02-profile)):
 
@@ -194,10 +198,10 @@ Spec author's detail (the one-sentence definitions below are the spec author's w
   | `superseded` | Replaced by the record named in `superseded_by`. |
 
 - `superseded` requires `superseded_by`, which resolves to a record in the same collection. `superseded` without `superseded_by`, or `superseded_by` on a record whose status is not `superseded`, is `invalid_superseded_by` (error).
-- Questions carry a separate lifecycle field, `state: open | resolved | dropped` (required). It records whether the decision is still pending.
+- Questions carry a separate lifecycle field, `state: open | resolved | dropped` (required). It records whether the decision is still pending. Saved diagnostics use the same `state` field (see the [profile](#the-v02-profile)). A `state` outside the three values, or a missing `state` where it is required, is `invalid_question_state` (error).
 - In-world epistemics move to `truth` and `held_by` (M2). `disputed` is no longer a status.
 - Per-field provisionality: `provisional: [name, …]` lists fields whose values are still proposed while the record's `status` is higher. It replaces `name_status: proposed`, which is `legacy_field` (error). A listed field that the record does not have gets `unknown_provisional_field` (warning).
-- The validator accepts exactly this vocabulary on every collection. Any other value is `invalid_status` (error). The v0.1 values `planned`, `candidate`, `disputed`, `deprecated` and a question's `status: open` are reported as `legacy_status`, with the migration hint from [Migration](#migration).
+- The validator accepts exactly this vocabulary on every collection. Any other value is `invalid_status` (error). The v0.1 values `planned`, `candidate`, `disputed`, `deprecated`, the Ashes sample's entity states `alive`, `dead` and `intact`, a question's `status: open` and a saved diagnostic's `status: open` or `resolved` are reported as `legacy_status`, with the migration hint from [Migration](#migration).
 
 **Where `deprecated` goes. Decided (founder, 2026-09-23, decision 16),** "Replaced → superseded, else ask": "If the record points to its replacement, it becomes superseded (with superseded_by). Otherwise the migration lists it for you to choose rejected or superseded. No guessing."
 
@@ -230,7 +234,7 @@ Spec author's detail, except where a decision is quoted:
 
   **Decided (founder, 2026-09-23, decision 10),** "Yes: unique across the tree": "No two things anywhere under entities/ (at any depth) share a folder name, so [[kelleher-office]] always finds one place even after moving folders. Clashes with other collections stay allowed and use typed links. No renames needed today."
 
-  Spec author's detail: each clash is listed as `id_collision` (info) with every collection that holds the ID. Decision 6 also says "IDs unique story-wide"; decision 10 settles how the two fit together. "No renames needed today" holds for the clashes that exist today. It holds after the entity-folder migration only if the author merges the two sugar-cube records (J3); see [Entity folders](#entity-folders-nested-sub-collections-replace-category-collections). How references resolve inside the entity tree, and field-typed references, are specified in [References in the entity tree](#references-in-the-entity-tree).
+  Spec author's detail: each clash is listed as `id_collision` (info) with every collection that holds the ID. Decision 6 also says "IDs unique story-wide"; decision 10 settles how the two fit together. "No renames needed today" holds for the clashes that exist today. It stays true after the entity-folder migration unless the author answers J3 with "distinct": then one of the two sugar-cube records must be renamed before the food record can join the entity tree; see [Entity folders](#entity-folders-nested-sub-collections-replace-category-collections). How references resolve inside the entity tree, and field-typed references, are specified in [References in the entity tree](#references-in-the-entity-tree).
 - Every command that takes an ID answers `not_found` or `ambiguous` for an ID it cannot resolve to exactly one record. The answer includes `candidates` (records whose ID, name or alias matches the input, case-insensitively, in whole or by word), and the command exits non-zero with a documented code. This follows CodeGrapher's `node` contract. No command silently drops an unknown ID.
 
 ### Entity folders: nested sub-collections replace category collections
@@ -295,11 +299,13 @@ entities/
 
 ### S-1. Partial and relative world time
 
+Spec author's detail of the review's S-1, except where decision 17 is quoted:
+
 - `when:` accepts `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Each is an interval covering that year, month or day. A leading `~` (`~1983-08`) marks the date as approximate. An approximate date never makes a comparison definite on its own. Any other value is `invalid_world_time` (error).
 - `after:` and `before:` list events, either bare or as `{event, gap}` with an ISO-8601 duration (`{event: first-supper-refusal, gap: P1D}`). `after` means strictly later. A `gap` is an exact offset at the duration's precision: `P1D` means the next calendar day. `same_day_as:` lists events on the same calendar day, with order within the day unknown.
 - `world_at`: **Decided (founder, 2026-09-23, decision 17),** "Rename to when": "world_at becomes an error; the migration rewrites any value to `when`. Consistent with 'break now'; nothing to rewrite in Famine's Castle today." `world_at` is therefore `legacy_field` (error), and the migration rewrites its value to a full-precision `when`.
 - The validator builds a partial order from these constraints plus the date intervals. A cycle is `chronology_cycle` (error). A relation that contradicts dates is `chronology_conflict` (error). Every comparison answers `before`, `after` or `unknown`. Events with no time information are `unknown` against every other event. Narrative order never breaks a world-time tie.
-- Every temporal bound in the format uses this comparison: fact windows, stance windows and lifespans.
+- Every temporal bound in the format uses this comparison: fact windows, character stance windows and lifespans. Reader stance windows use narrative order (decision 19).
 
 ### S-2. Lifespans replace verb rules and `physical`
 
@@ -838,6 +844,20 @@ Existing facts get **no default `truth`**. Mechanical steps are deterministic re
 - story-graph-mvp
 - temporal-graph-context
 
+### Criteria of the dependencies that v0.2 supersedes
+
+v0.2 breaks some acceptance criteria of the two specs it builds on. They are listed here; the two specs are not edited by this change (`temporal-graph-context` is owned by [PR #10](https://github.com/sneat-co/storygrapher/pull/10)).
+
+| Spec and criterion | Superseded part | Replaced by |
+| --- | --- | --- |
+| temporal-graph-context: `schema-driven-integrity` | "a custom scene collection", and "Existing MVP projects still load" | `no-scenes-collection`, `v01-layout-rejected`, `one-shot-migration` |
+| temporal-graph-context: `time-and-knowledge` | "a later scene of revelation, and a knowledge record", and "rejects an ordinary post-death physical action" | `derived-reader-and-beliefs`, `stance-vocabulary-and-holders`, `lifespans`, `death-and-destruction-parity` |
+| temporal-graph-context: `participants-and-plotlines` | "existing projects without plotlines still load", for projects in the v0.1 layout | `v01-layout-rejected` |
+| story-graph-mvp: `schema-and-references` | "when both validators run", and StoryGrapher's foreign-key check "until inGitDB enforces `foreign_key`" | `single-verdict-and-record-counts` |
+| story-graph-mvp: `deterministic-diagnostics` | "duplicate chapter numbers, invalid dates, action after canonical death, and use after canonical destruction" | `outline-is-chapter-order`, `partial-and-relative-time`, `lifespans`, `death-and-destruction-parity` |
+
+The rest of those criteria stay in force: the file-and-field precision, duplicate IDs, inverted and unknown temporal bounds, flashbacks being allowed, reader knowledge after its presentation point, no fabricated dates, bounded context, rejected alternatives, saved diagnostics, participant context, the example story and the dogfood session.
+
 ## Non-goals
 
 From review §10 "Defer":
@@ -1031,11 +1051,43 @@ Given a fixture made of the six after-forms in [Before and after](#before-and-af
 
 The founder decided twenty-one questions on 2026-09-23; they are listed in the [Decision register](#decision-register). No question put to the founder is still waiting for an answer. What remains open is every proposal the spec author made. They are listed below, ordered by what they block, so that each one can be accepted or changed.
 
-### Spec-author reading awaiting founder review
+### Spec-author proposals awaiting review
 
-This item is the spec author's reading of decision 11 ("Break now"). It is a proposal, not a founder decision.
+None of these is a founder decision. Each can be accepted, changed or replaced.
 
-- **`actor_id`, `target_id` and `participant_ids` stay valid.** They are v0.1 fields, but replacing them with `participants` is review S-3, which is out of scope. This spec keeps them as v0.2 fields and maps them to roles for the lifespan rule. The alternative is to bring S-3 into v0.2 so that `migrate` rewrites them to `participants`.
+**Blocks the loader and the schema checks of `storygrapher validate`:**
+
+1. **`actor_id`, `target_id` and `participant_ids` stay valid** ([v0.1 fields](#v01-fields-break-now-with-a-one-shot-migration)). They are v0.1 fields, but replacing them with `participants` is review S-3, which is out of scope. The alternative is to bring S-3 into v0.2 so that `migrate` rewrites them.
+2. **The [v0.2 profile](#the-v02-profile) tables**: every column, type, required flag, shape and target, including `truth` as type `any`, `born` unchanged, the beat object's keys, and `beat_id`/`conflicts_with_beat_id` on saved diagnostics.
+3. **[References in the entity tree](#references-in-the-entity-tree)**: `foreign_key: entities` matches the whole tree; sub-collections are not foreign-key targets; `entities/<id>` is the only typed form inside the tree; field-typed references; `beats` as a virtual collection; `reader` and `beats` as reserved names.
+4. **Reserved legacy names and the reader boundary**: legacy names stay errors even when a story declares them; only `migrate` reads the v0.1 layout.
+5. **Diagnostic codes and severities** not set by a decision ([Diagnostics](#diagnostics-introduced-or-changed-by-v02)): `invalid_truth`, `invalid_stance`, `invalid_superseded_by`, `reserved_id`, `knows_before_fact`, `outline_mismatch`, `beat_heading_mismatch`, `flashback_without_anchor`, `flashback_depicts_later_event`, `undeclared_subcollection`, `unterminated_generated_block`, `undecided_truth`, `legacy_status` hints, and the redefined `world_time_reversal`.
+6. **Two story-root files**: `outline.yaml` for chapter order and `storygrapher.yaml` for profile opt-outs.
+
+**Blocks `storygrapher migrate`:**
+
+7. **A general `migrate` command.** Decision 11 names "a one-shot migration of Famine's Castle"; a command usable on any v0.1 story is the spec author's proposal, following the coordinator's brief.
+8. **The mechanical and author-judgement split** in [Migration](#migration): beat IDs from heading slugs, a beat created for each event whose chapter has none, scenes to beats, knowledge to `held_by`, canonical-only conversion of verb events, and every item listed for the author.
+9. **Category moves are part of the Famine's Castle change, not `migrate`**, with the pupil file under `protagonist` and `alumni-gallery` left top-level.
+
+**Blocks the story rules:**
+
+10. **Lifespan bound status** ([S-2](#s-2-lifespans-replace-verb-rules-and-physical)): firm bounds (`accepted`, `canonical`) give errors and tentative bounds (`idea`, `proposed`) give warnings. v0.1 read only canonical deaths and destructions.
+11. **The beat rule checks `pov` and `uses`.** The review's "a beat whose depicted time falls outside the entity's lifespan" names no entity.
+12. **The derived reader stance** ([M2](#m2-one-assertion-primitive-with-in-world-truth-and-holder-stances)): `knows` on true facts, `believes` otherwise; hand-written reader stances win inside their window; derived stances are never reported.
+13. **`knows_before_fact`, and a missing fact bound is "not recorded"**, so that a fact with no `from_event_id` is not treated as true from the start.
+14. **A `held_by` entry's effective status** is its own or the fact's (decision 20), and entries that are `rejected` or `superseded` are ignored.
+15. **The stance meanings table**, and deriving mistaken beliefs and rumours instead of storing them.
+16. **Time details**: `~` never makes a comparison definite; `gap` is exact at its precision; lifespan windows include both bounds while fact and stance windows exclude `until`; a beat's depicted time is the span of its events; beats compare only when every event does; the `world_time_reversal` sequence skips unplaced and non-ordinary beats and crosses chapters.
+17. **Frames**: the event rule is suppressed only when every depicting beat is non-factual; rejected and superseded events are ignored.
+18. **Unplaced beats**: an event depicted only by unplaced beats has no "first shown in" and no `event_not_depicted` warning.
+19. **`location` on both layers**: the event's world location and the beat's setting on the page.
+
+**Blocks nothing; wording and defaults:**
+
+20. **The one-sentence status definitions**, and reading "points to its replacement" (decision 16) as "carries `superseded_by`".
+21. **The two v0.1 read commands on v0.2 data** ([Existing commands](#existing-commands-in-v02)), including the new `ended` state of `knowledge`.
+22. **`unknown_fact_value` is retired without a successor**, so an entity named in a fact's `value` is no longer checked. The alternative is an optional `object_id` column on facts.
 
 ### Divergences from the review
 
@@ -1044,19 +1096,22 @@ The spec was checked against the review's final (round-2) text of M1–M5, S-1 a
 1. **Beat syntax is no longer gated by E6.** The review made E6 test the syntax first; the founder chose the front-matter list on 2026-09-23.
 2. **`location` on both layers.** The review gives events a `location` and also calls the beat "the only owner of … `location`". This spec keeps both, with distinct meanings: the world location of an occurrence, and the setting of the beat on the page. "Only owner" is kept for `frame`, `pov`, `depicts`, `reveals` and `uses`.
 3. **Examples keep `subject_id` and string `source`.** The review's examples use `subject` and `{ref: …}`. Neither rename is part of M1–M5. The structured `source` is a §11 simplification.
-4. **Example content trimmed to the records.** Chapter 1 keeps its ID `01-arrival`, because the review's `arrival` would clash with `events/arrival`. The review's `reveals: [lisa-gift-claim]` (no such fact exists) and `sets_up` (S-9) are left out, and so is `close-friend`'s stance on `button-meaning` (the records do not name Finn). `sister-enrolled` gains a `source` pointing at the bible section.
+4. **Example content trimmed to the records and to `migrate` output.** Chapter 1 keeps its ID `01-arrival`, because the review's `arrival` would clash with `events/arrival`. Its beats carry the heading-slug IDs that `migrate` writes, not the review's `office-welcome` and `crossing-memory`. Record 2 keeps `actor_id`/`target_id` instead of the review's `participants`, because S-3 is out of scope. The review's chapter `status` is left out. The review's `reveals: [lisa-gift-claim]` (no such fact exists) and `sets_up` (S-9) are left out, and so is `close-friend`'s stance on `button-meaning` (the records do not name Finn). `sister-enrolled` gains a `source` pointing at the bible section.
 5. **S-2 checked roles add `object` (founder decision 14).** The review's rule names only `agent` and `present`. The founder chose "Actors, presence, objects", which keeps v0.1's destruction check that the review's wording would have dropped.
 6. **S-2 details the review leaves unstated.** Lifespan windows include both bound events, so that "Death is `until: <death event>`" does not flag the death event itself. Fact validity windows keep the v0.1 until-exclusive convention. A stateful fact uses its existing validity window instead of a new `exists` field. The frame exemption applies only when every depicting beat is non-factual. Rejected and superseded events are ignored.
 7. **S-3 is pulled in partially.** S-2's rule needs roles, so this spec reads S-3's `participants` shape and maps the legacy fields. It does not replace them.
 8. **Field-typed references (M5).** A field declared with one target collection is treated as typed, so the bare-uniqueness rule applies to inline links, polymorphic fields and command-line IDs. Beats resolve as the virtual collection `beats` (`[[beats/<id>]]`), not the `beat:` prefix used in review S-6.
 9. **Reader stance bounds are beats (founder decision 19).** The review's misdirection example writes `until: …` without saying what it names. Decision 4 says each stance may have from/until events; decision 19 then made the reader's bounds beats and kept events for characters.
-10. **Rules this spec adds** (spec author proposals, not in the review): `flashback_depicts_later_event` and `flashback_without_anchor`, `outline_mismatch`, the meaning of `~` and of `gap`, `reader` as a reserved holder, `undecided_truth` as the surface of the decided "open-decision list", `legacy_status` hints, and `undeclared_subcollection`. The rule that `knows` requires settled truth started here and was then decided by the founder (decision 15).
+10. **Rules this spec adds** (spec author proposals, not in the review): `flashback_depicts_later_event` and `flashback_without_anchor`, `outline_mismatch`, the meaning of `~` and of `gap`, `reader` as a reserved holder and `reserved_id`, `undecided_truth` as the surface of the decided "open-decision list", `legacy_status` hints, `undeclared_subcollection`, `unknown_provisional_field`, `knows_before_fact`, `invalid_truth`, `invalid_stance` and `invalid_superseded_by`. `world_time_reversal` keeps its v0.1 name but is redefined: v0.1 compared one actor's events in chapter order; v0.2 compares consecutive placed ordinary beats. The rule that `knows` requires settled truth started here and was then decided by the founder (decision 15).
 11. **Diagnostics shape.** Only the fields the ACs need are specified. The review's §11 diagnostics simplification (`evidence` + `rule` + `resolution` records) is not adopted here.
 12. **Entity folders replace both of the review's options.** Review §11 offered either a `kinds.yaml` registry over one entity namespace or keeping category collections with typed references. The founder chose nested folders (decision 6), which is neither. Inside the entity tree, this changes M5's "IDs are unique within a collection, as today" into story-wide uniqueness. Decision 10 resolved the tension with decision 5: IDs are unique across the entity tree, and clashes with other collections stay typed.
 13. **The sugar-cube identity stays open (decision 21).** The review treats `sugar-cube` as an identity question for the author (J3). Decision 21 keeps it "a separate question". The migration therefore merges nothing. It lists J3 as an author item, and if the answer is "distinct", one of the two records must be renamed, because both move into the entity tree.
 14. **Generated References stay in records (founder decision 8).** The review's M4 says to never write generated content into authored records and to compute References on demand. The founder chose "Keep in README, tools ignore it". The block is a tolerated region, stripped on load and excluded from content, output, budgets and hashes, and the skill's References requirement stays. The accepted cost, in the chosen option's own words: "the 36-file rewrites and merge conflicts stay". Adding one link still rewrites every linked README, and two branches that each add a link to a hub such as `protagonist` still conflict. The agent-cost half of M4 (46% of loaded content, about 35% of `context protagonist`) is fixed. The `[[id]]` syntax and the one-representation-per-link rule still apply. `EDITORIAL_REFS` moves into the records rather than being retired with the generator. `unterminated_generated_block` is a spec-author addition.
 15. **Undepicted events warn, and stored placement is an error at once (founder decisions 9 and 18).** The review's M1 makes `chapter_id` a derived "first depicted in" value until removal. Decision 9 matches that and adds a warning for any event no beat depicts. Decision 18 removes the "optional now" period: a stored `chapter_id` or `order` is an error in v0.2. Off-page backstory, which the review's S2 cites as an event with no chapter, therefore produces a warning by design. It never produces an error. The rule that an event depicted only by unplaced beats gets no warning is the spec author's.
 16. **No compatibility window (founder decision 11).** The review migrates gradually: event `chapter_id`/`order` "become optional and deprecated" (M1), "`world_at` remains as an alias of `when`" (S-1), and "`physical` is ignored, then removed" (S-2). The founder chose "Break now": v0.2 "rejects old fields immediately; ships together with a one-shot migration of Famine's Castle". Decision 18 applies the same rule to event `chapter_id`/`order`, and decision 17 to `world_at`. The accepted cost, in the chosen option's own words: "any other story repo breaks on upgrade". Offering the migration as a general `storygrapher migrate` command for any v0.1 story is the spec author's proposal, not part of decision 11.
+17. **Lifespan bounds are gated by their events' status.** The review's S-2 says only that a lifespan violation "is an error". v0.1 enforced only canonical deaths and destructions (`test_proposed_death_is_not_canon`) and accepted or canonical restorations. This spec makes accepted bounds errors too, and proposed bounds warnings, so that an AI-proposed death is visible without blocking. `migrate` converts only the events v0.1 read, so the Ashes results do not change.
+18. **`held_by` entries carry `status` and `source` (founder decision 20).** The review's M2 shape is `{who, stance, from?, until?}`.
+19. **The beat rule names its entities.** The review's S-2 checks "a beat whose depicted time falls outside the entity's lifespan" without saying which entity. This spec checks the beat's `pov` and the entities in its `uses`.
 
 ---
 *This document follows the https://specscore.md/feature-specification*

@@ -429,6 +429,18 @@ func TestRefsFaminesCastleLikeFixture(t *testing.T) {
 	if typed.ID != "protagonist" {
 		t.Fatalf("expected typed refs to resolve to the bare id, got %q", typed.ID)
 	}
+
+	// Round-2 review finding #4: "artifacts/food" (the directory form,
+	// what mentionPathCandidates itself builds and what the fixture's own
+	// mentions above write) must resolve a typed query too, not just the
+	// declared dotted name "artifacts.food".
+	typedByDir, err := Refs(g, "artifacts/food/cheesecake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if typedByDir.ID != "cheesecake" {
+		t.Fatalf("expected the directory-typed query to resolve to the bare id, got %q", typedByDir.ID)
+	}
 }
 
 func TestRefsContentMention(t *testing.T) {
@@ -458,6 +470,50 @@ func TestRefsContentMention(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected content mention reference, got %+v", result.References)
+	}
+}
+
+// Round-2 review finding #3's exact repro: examples/ashes nests every
+// collection under a shared "data/" folder (root-collections.yaml maps
+// entities -> data/entities), and its records live one level deeper still,
+// under the "$records" inGitDB storage convention
+// (data/entities/$records/alice.md). A relative link written from another
+// record under that same "data/" folder — e.g.
+// "data/chapters/$records/ch1.md" linking to Alice two directories up and
+// back down — never repeats "data/" and does include "$records":
+// "../../entities/$records/alice.md". mentionPathCandidates' original
+// single base-dir-only shape ("data/entities/alice") missed this.
+func TestRefsContentMentionMatchesRecordsDirAndProjectPrefixStrippedForms(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "story")
+	copyDir(t, samplePath, project)
+	writeFile(t, filepath.Join(project, "data", "chapters", "$records", "mentions-alice-relative.md"),
+		"---\ntitle: Mentions Alice\nnumber: 99\n---\nSee [Alice](../../entities/$records/alice.md) for background.\n")
+	writeFile(t, filepath.Join(project, "data", "entities", "$records", "mentions-alice-recordsdir.md"),
+		"---\nkind: character\nname: Someone Else\n---\nSee `data/entities/$records/alice` directly.\n")
+
+	g, err := Load(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Refs(g, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sawProjectPrefixStripped, sawRecordsDir bool
+	for _, ref := range result.References {
+		if ref.Collection == "chapters" && ref.RecordID == "mentions-alice-relative" && ref.Field == "content" {
+			sawProjectPrefixStripped = true
+		}
+		if ref.Collection == "entities" && ref.RecordID == "mentions-alice-recordsdir" && ref.Field == "content" {
+			sawRecordsDir = true
+		}
+	}
+	if !sawProjectPrefixStripped {
+		t.Fatalf("expected the project-prefix-stripped, records-dir-included relative link to be found, got %+v", result.References)
+	}
+	if !sawRecordsDir {
+		t.Fatalf("expected the records-dir-included inline-code mention to be found, got %+v", result.References)
 	}
 }
 

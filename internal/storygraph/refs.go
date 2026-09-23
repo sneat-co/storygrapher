@@ -59,9 +59,9 @@ func Refs(g *Graph, query string) (*RefsResponse, error) {
 		return nil, &NotFoundError{Kind: "record", Query: query, Candidates: candidates}
 	}
 
-	mentionPaths := map[string]string{} // owner collection -> "dir/id" mention path
+	mentionPaths := map[string][]string{} // owner collection -> candidate "dir/id" mention paths
 	for _, owner := range owners {
-		mentionPaths[owner] = mentionPath(g, owner, plainID)
+		mentionPaths[owner] = mentionPathCandidates(g, owner, plainID)
 	}
 	ownerSet := stringSet(owners)
 
@@ -98,7 +98,7 @@ func Refs(g *Graph, query string) (*RefsResponse, error) {
 				if collection == owner && recordID == plainID {
 					continue // never a reference to itself
 				}
-				if mentionsPath(content, mentionPaths[owner]) {
+				if mentionsAnyPath(content, mentionPaths[owner]) {
 					refs = append(refs, RefsReference{Collection: collection, RecordID: recordID, Field: "content", TargetCollection: owner})
 				}
 			}
@@ -124,32 +124,101 @@ func Refs(g *Graph, query string) (*RefsResponse, error) {
 
 // splitTypedID recognizes a "collection/id" query (review finding SERIOUS
 // #3) — collection names never contain "/" (root-collections.yaml keys use
-// "." for nesting, e.g. "artifacts.food"), so the first "/" unambiguously
-// separates a typed prefix from the id, when that prefix actually names a
-// declared collection. Anything else is treated as a bare id.
+// "." for nesting, e.g. "artifacts.food"), so a "/"-separated prefix
+// unambiguously identifies a typed collection, when that prefix actually
+// names one. Round-2 review finding #4: an author is at least as likely to
+// type the directory form ("artifacts/food/cheesecake", the same shape
+// mentionPathCandidates' base-dir candidate uses) as the declared dotted
+// name ("artifacts.food/cheesecake") — accept either. Ties are broken by
+// preferring the longest matching prefix, so a nested collection's own
+// directory ("artifacts/food") wins over a shorter sibling's ("artifacts",
+// if one existed) rather than an arbitrary map-iteration order. Anything
+// that matches no collection's name or directory is treated as a bare id.
 func splitTypedID(g *Graph, query string) (collection, id string) {
-	idx := strings.Index(query, "/")
-	if idx <= 0 || idx == len(query)-1 {
+	bestPrefix, bestCollection := "", ""
+	for _, name := range sortedKeys(g.Definitions) {
+		for _, prefix := range []string{name, g.CollectionBaseDirs[name]} {
+			if prefix == "" || len(prefix) <= len(bestPrefix) {
+				continue
+			}
+			if rest, ok := strings.CutPrefix(query, prefix+"/"); ok && rest != "" {
+				bestPrefix, bestCollection = prefix, name
+			}
+		}
+	}
+	if bestCollection == "" {
 		return "", query
 	}
-	prefix, rest := query[:idx], query[idx+1:]
-	if _, ok := g.Definitions[prefix]; ok {
-		return prefix, rest
-	}
-	return "", query
+	return bestCollection, query[len(bestPrefix)+1:]
 }
 
-// mentionPath is the "collection-directory/id" path (review finding SERIOUS
-// #3) authors actually write in inline code and relative links — e.g.
-// "artifacts/food/cheesecake". It is built from Graph.CollectionBaseDirs
-// (the collection's root-collections.yaml path), not Graph.CollectionDirs
-// (which additionally includes record_file.records_dir, e.g. the
-// "$records" inGitDB storage convention — invisible to a record's public
-// identity and never part of what authors write), and not the collection's
-// declared name (which for a nested collection like "artifacts.food" uses
-// "." where the directory, and what authors actually write, uses "/").
-func mentionPath(g *Graph, collection, id string) string {
-	return g.CollectionBaseDirs[collection] + "/" + id
+// mentionPathCandidates returns the "collection-directory/id" path shapes
+// (review finding SERIOUS #3) authors plausibly write in inline code or a
+// relative link into a record — e.g. "artifacts/food/cheesecake". Round-2
+// review finding #3: a single Graph.CollectionBaseDirs-only shape missed
+// real links. Four shapes are checked, most to least literal:
+//
+//   - base dir + id, e.g. "data/entities/alice" — the original shape, built
+//     from Graph.CollectionBaseDirs (the collection's root-collections.yaml
+//     path), not the collection's declared name (which for a nested
+//     collection like "artifacts.food" uses "." where the directory, and
+//     what authors actually write, uses "/").
+//   - records dir + id, e.g. "data/entities/$records/alice" — adds
+//     record_file.records_dir (the "$records" inGitDB storage convention).
+//     It is invisible to a record's public identity, but a relative link
+//     resolved from elsewhere in the tree walks through it on disk, and
+//     authors sometimes copy that literal resolved path rather than the
+//     collection's public one.
+//   - both of the above with a shared leading project-specific path segment
+//     stripped, e.g. "entities/alice" and "entities/$records/alice" — a
+//     relative link written from another record under that same shared
+//     prefix (e.g. "../../entities/$records/alice.md" from a chapter two
+//     levels under "data/") never repeats it. Only added when there is a
+//     segment to strip (a starter-template project with collections
+//     declared at the repository root has none).
+func mentionPathCandidates(g *Graph, collection, id string) []string {
+	base := g.CollectionBaseDirs[collection]
+	dir := g.CollectionDirs[collection]
+	seen := map[string]bool{}
+	var out []string
+	add := func(prefix string) {
+		if prefix == "" {
+			return
+		}
+		p := prefix + "/" + id
+		if seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	add(base)
+	add(dir)
+	add(stripFirstSegment(base))
+	add(stripFirstSegment(dir))
+	return out
+}
+
+// stripFirstSegment removes p's first "/"-separated path segment, or
+// returns "" when p has none to strip (a single-segment base/records dir —
+// no shared project prefix to strip).
+func stripFirstSegment(p string) string {
+	idx := strings.Index(p, "/")
+	if idx < 0 {
+		return ""
+	}
+	return p[idx+1:]
+}
+
+// mentionsAnyPath reports whether content mentions any of paths (see
+// mentionsPath).
+func mentionsAnyPath(content string, paths []string) bool {
+	for _, p := range paths {
+		if mentionsPath(content, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // mentionsPath reports whether content contains mentionPath as a path

@@ -13,7 +13,7 @@ status: Draft
 
 Separate world events from ordered beats, give facts in-world truth and holder stances, use one authorial status vocabulary, strip generated References on load, and make `storygrapher validate` the single verdict with unambiguous references. Partial and relative world time and lifespans are included because the beat time model depends on them.
 
-This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided sixteen format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
+This spec turns M1–M5, S-1 and S-2 of the [2026-09-23 design review](../../../docs/reviews/design-review-2026-09-23.md) into a format specification, tracked in [sneat-co/storygrapher#8](https://github.com/sneat-co/storygrapher/issues/8). It also specifies nested entity folders, which replace per-category collections. The founder decided seventeen format questions on 2026-09-23; each is marked **Decided (founder, 2026-09-23)** where it applies. Everything else in this spec is the spec author's proposal, based on the review. It is open for review and is listed under [Open Questions](#open-questions).
 
 ## Problem
 
@@ -215,7 +215,7 @@ entities/
 
 - `when:` accepts `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Each is an interval covering that year, month or day. A leading `~` (`~1983-08`) marks the date as approximate. An approximate date never makes a comparison definite on its own. Any other value is `invalid_world_time` (error).
 - `after:` and `before:` list events, either bare or as `{event, gap}` with an ISO-8601 duration (`{event: first-supper-refusal, gap: P1D}`). `after` means strictly later. A `gap` is an exact offset at the duration's precision: `P1D` means the next calendar day. `same_day_as:` lists events on the same calendar day, with order within the day unknown.
-- `world_at` is `legacy_field` (error). The migration rewrites it to a full-precision `when`.
+- `world_at`: **Decided (founder, 2026-09-23),** chosen option "Rename to when": "world_at becomes an error; the migration rewrites any value to `when`. Consistent with 'break now'; nothing to rewrite in Famine's Castle today." `world_at` is `legacy_field` (error), and the migration rewrites its value to a full-precision `when`.
 - The validator builds a partial order from these constraints plus the date intervals. A cycle is `chronology_cycle` (error). A relation that contradicts dates is `chronology_conflict` (error). Every comparison answers `before`, `after` or `unknown`. Events with no time information are `unknown` against every other event. Narrative order never breaks a world-time tie.
 - Every temporal bound in the format uses this comparison: fact windows, stance windows and lifespans.
 
@@ -246,7 +246,7 @@ v0.2 has no compatibility window. A v0.1-only field or collection is a validatio
 | `scenes` collection | `legacy_collection` | Beats in the scene's chapter. |
 | Status `planned`, `candidate`, `disputed`, `deprecated`; question `status: open` | `legacy_status` | M3 migration. |
 
-Each finding names the record, the field and the migration step. The legacy loaders (`data/`, the `$records` default and the hard-coded `REFERENCES` table) are removed; a v0.1 layout does not load. Spec author's reading, not a founder decision: `actor_id`, `target_id` and `participant_ids` are not legacy. They stay valid v0.2 fields, read through the S-2 role mapping, because replacing them is review S-3. Treating `world_at` as a legacy field rather than an alias is likewise the spec author's reading of decision 11. Both are listed under [Open Questions](#open-questions) for founder review.
+Each finding names the record, the field and the migration step. The legacy loaders (`data/`, the `$records` default and the hard-coded `REFERENCES` table) are removed; a v0.1 layout does not load. Spec author's reading, not a founder decision: `actor_id`, `target_id` and `participant_ids` are not legacy. They stay valid v0.2 fields, read through the S-2 role mapping, because replacing them is review S-3. It is listed under [Open Questions](#open-questions) for founder review. (`world_at` is legacy by founder decision 17; see [S-1](#s-1-partial-and-relative-world-time).)
 
 **Migration command.** `storygrapher migrate` (or an equivalent single step in the same binary) converts a v0.1 story to v0.2 in one run:
 
@@ -724,13 +724,12 @@ Given a fixture made of the six after-forms in [Before and after](#before-and-af
 
 ## Open Questions
 
-The founder decided sixteen questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, breaking v0.1 fields now, missing `truth` as an error, which stance clashes are errors, the lifespan rule's roles and frames, `knows` against `truth`, and where v0.1 `deprecated` goes. They are recorded in [Behavior](#behavior) and marked **Decided (founder, 2026-09-23)**. No founder question remains open.
+The founder decided seventeen questions on 2026-09-23: where beats live, beat syntax, truth values, stances, ID clashes, entity folders, the status vocabulary, generated References, world-only events, ID scope across the entity tree, breaking v0.1 fields now, missing `truth` as an error, which stance clashes are errors, the lifespan rule's roles and frames, `knows` against `truth`, where v0.1 `deprecated` goes, and `world_at` as a legacy field. They are recorded in [Behavior](#behavior) and marked **Decided (founder, 2026-09-23)**. No founder question remains open.
 
-### Spec-author readings awaiting founder review
+### Spec-author reading awaiting founder review
 
-These two items are the spec author's readings of decision 11 ("Break now"). They are proposals, not founder decisions.
+This item is the spec author's reading of decision 11 ("Break now"). It is a proposal, not a founder decision.
 
-- **`world_at` is rejected as a legacy field.** The review's S-1 keeps `world_at` as an alias of a full-precision `when`. This spec reads "v0.2 rejects old fields immediately" as covering it too: `world_at` is `legacy_field` (error) and `storygrapher migrate` rewrites it to `when`. The alternative is to keep the alias, at the cost of one compatibility path.
 - **`actor_id`, `target_id` and `participant_ids` stay valid.** They are v0.1 fields, but replacing them with `participants` is review S-3, which is out of scope. This spec keeps them as v0.2 fields and maps them to roles for the lifespan rule. The alternative is to bring S-3 into v0.2 so that `migrate` rewrites them to `participants`.
 
 ### Divergences from the review
@@ -752,7 +751,7 @@ The spec was checked against the review's final (round-2) text of M1–M5, S-1 a
 13. **The sugar-cube merge is proposed, not decided.** The review treats `sugar-cube` as an identity question for the author (J3). Following the coordinator's framing of decision 6, this spec presents the merge as the proposed migration and leaves J3 with the author.
 14. **Generated References stay in records (founder decision 8).** The review's M4 says to never write generated content into authored records and to compute References on demand. The founder chose "Keep in README, tools ignore it". The block is a tolerated region, stripped on load and excluded from content, output, budgets and hashes, and the skill's References requirement stays. The accepted cost, in the chosen option's own words: "the multi-file rewrites and merge conflicts stay". Adding one link still rewrites every linked README, and two branches that each add a link to a hub such as `protagonist` still conflict. The agent-cost half of M4 (46% of loaded content, about 35% of `context protagonist`) is fixed. The `[[id]]` syntax and the one-representation-per-link rule still apply. `EDITORIAL_REFS` moves into the records rather than being retired with the generator. `unterminated_generated_block` is a spec-author addition.
 15. **Undepicted events warn (founder decision 9).** The review's M1 makes `chapter_id` a derived "first depicted in" value until removal. Decision 9 matches that and adds a warning for any event no beat depicts. Off-page backstory, which the review's S2 cites as an event with no chapter, therefore produces a warning by design. It never produces an error. The rule that an event depicted only by unplaced beats gets no warning is the spec author's.
-16. **No compatibility window (founder decision 11).** The review migrates gradually: event `chapter_id`/`order` "become optional and deprecated" (M1), "`world_at` remains as an alias of `when`" (S-1), and "`physical` is ignored, then removed" (S-2). The founder chose "Break now": every v0.1-only construct is an error at v0.2, and a one-shot `storygrapher migrate` ships with the Famine's Castle migration in the same release. The accepted cost, in the chosen option's own words: "any other story repo breaks on upgrade". Treating `world_at` as a legacy field rather than an alias is the spec author's reading of "rejects old fields immediately".
+16. **No compatibility window (founder decision 11).** The review migrates gradually: event `chapter_id`/`order` "become optional and deprecated" (M1), "`world_at` remains as an alias of `when`" (S-1), and "`physical` is ignored, then removed" (S-2). The founder chose "Break now": every v0.1-only construct is an error at v0.2, and a one-shot `storygrapher migrate` ships with the Famine's Castle migration in the same release. The accepted cost, in the chosen option's own words: "any other story repo breaks on upgrade". Treating `world_at` as a legacy field rather than an alias started as the spec author's reading and was then decided by the founder (decision 17, "Rename to when").
 
 ---
 *This document follows the https://specscore.md/feature-specification*

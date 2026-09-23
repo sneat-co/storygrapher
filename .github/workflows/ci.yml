@@ -14,8 +14,17 @@ on:
 jobs:
 
   strongo_workflow:
+    # Least privilege (review finding minor #11): the reusable workflow's own
+    # version-bump/tag-push job needs contents: write, but it is guarded by
+    # `if: !inputs.disable-version-bumping` (strongo/cicd
+    # .github/workflows/workflow.yml, verified via `gh api
+    # repos/strongo/cicd/contents/...@v1.14.17`), and disable-version-bumping
+    # is true below, so that job never runs for this repo. The GH_TOKEN
+    # secret passed to the reusable workflow carries this job's own
+    # permission scope, so contents: read (the default) is enough for
+    # checkout + go_test_build's private-module auth + golangci-lint.
     permissions:
-      contents: write
+      contents: read
     # Reusable Go CI workflow: go get/vet/build/test + golangci-lint. Pinned
     # to an exact tag, not the moving @v1 tag (modeled on
     # specscore/codegrapher's .github/workflows/ci.yml, which retired @v1 for
@@ -49,6 +58,29 @@ jobs:
           cache: true
       - name: go test + 100% coverage gate
         run: ./scripts/coverage-gate.sh
+
+  # go test -race needs cgo (a C compiler), which this repo's dev/CI sandbox
+  # does not otherwise provide (verified locally: `go test ./... -race`
+  # fails with "requires cgo; enable cgo by setting CGO_ENABLED=1" because no
+  # gcc/cc/clang is on PATH there) — the original PR #10 body flagged this as
+  # unverifiable locally and deferred it to CI (review finding minor #11).
+  # ubuntu-latest's GitHub-hosted runner ships gcc, so this job runs the race
+  # detector only here rather than folding -race into
+  # scripts/coverage-gate.sh, which also gates the local pre-push hook and
+  # must keep working on a machine without a C compiler.
+  race-tests:
+    name: go test -race
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go test -race
+        run: go test ./... -race -count=1
+        env:
+          CGO_ENABLED: '1'
 
   # Fail fast on go.mod/go.sum drift. `-diff` only reports; it never rewrites
   # go.mod, so unlike a mutating `go mod tidy` it cannot mask the drift it is

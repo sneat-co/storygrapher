@@ -11,6 +11,15 @@ on:
     branches:
       - '**'
 
+# Round-2 review finding #9: a workflow-level default applies to every job
+# that does not declare its own `permissions:` block — least privilege for
+# coverage-gate, race-tests, and go-mod-tidy below, none of which need more
+# than read access to check out the repo. strongo_workflow keeps its own
+# job-level contents: write override (see the comment there: dropping it
+# broke the reusable workflow at startup, verified empirically).
+permissions:
+  contents: read
+
 jobs:
 
   strongo_workflow:
@@ -97,8 +106,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          # Must be >= this repo's go.mod `go` directive.
-          go-version: '1.27.0'
+          go-version-file: go.mod
           cache: true
       - name: go mod tidy -diff
         run: go mod tidy -diff

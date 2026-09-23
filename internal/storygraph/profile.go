@@ -59,9 +59,18 @@ func templateDefinitionsFS(fsys fs.FS) (map[string]Definition, error) {
 
 // profileDriftDiagnostics compares each of the project's collections against
 // the embedded template collection of the same name and reports where the
-// story's own definition dropped a declared foreign key
-// (profile_foreign_key_removed) or a whole column (profile_column_removed).
-// Both are warnings: they never change validate's exit code.
+// story's own definition dropped a declared column entirely
+// (profile_column_removed), or kept the column but weakened or dropped its
+// declared foreign_key (profile_column_weakened). All are warnings: they
+// never change validate's exit code.
+//
+// A fully-removed column (profile_column_removed) never also gets a
+// profile_column_weakened for the same field: losing the whole column
+// already implies losing whatever foreign_key it carried, so reporting both
+// would just be the same drift twice under two codes (review finding minor
+// #4's profile-drift noise). profile_column_weakened is reserved for the
+// narrower case — the column is still declared, but its foreign_key is not
+// what the template declares.
 func profileDriftDiagnostics(g *Graph) ([]*Diagnostic, error) {
 	templates, err := templateDefinitionsFunc()
 	if err != nil {
@@ -79,15 +88,13 @@ func profileDriftDiagnostics(g *Graph) ([]*Diagnostic, error) {
 		for _, field := range columnNames {
 			templateColumn := template.Columns[field]
 			storyColumn, present := storyColumns[field]
-			if !present {
+			switch {
+			case !present:
 				issues = append(issues, profileWarning("profile_column_removed", collection, field,
 					collection+"."+field+" is declared in the starter template but missing from this story's definition"))
-			}
-			if templateColumn.ForeignKey != "" {
-				if !present || storyColumn.ForeignKey != templateColumn.ForeignKey {
-					issues = append(issues, profileWarning("profile_foreign_key_removed", collection, field,
-						collection+"."+field+" dropped the template's foreign_key: "+templateColumn.ForeignKey))
-				}
+			case templateColumn.ForeignKey != "" && storyColumn.ForeignKey != templateColumn.ForeignKey:
+				issues = append(issues, profileWarning("profile_column_weakened", collection, field,
+					collection+"."+field+" is still declared but dropped the template's foreign_key: "+templateColumn.ForeignKey))
 			}
 		}
 	}

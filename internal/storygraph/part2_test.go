@@ -180,14 +180,20 @@ func TestProfileDriftDiagnostics(t *testing.T) {
 	project := filepath.Join(root, "story")
 	copyDir(t, samplePath, project)
 
-	// The ashes plotlines definition matches the template's foreign keys;
-	// drop entity_ids entirely to exercise both diagnostics — this is the
-	// same shape as the real S11 finding (Famine's Castle dropped its
-	// plotline foreign keys the same way; verified separately against a copy
-	// of that repository, see the PR body's parity evidence).
+	// The ashes plotlines definition matches the template's foreign keys.
+	// Drop entity_ids entirely (this is the same shape as the real S11
+	// finding: Famine's Castle dropped its plotline foreign keys the same
+	// way; verified separately against a copy of that repository, see the
+	// PR body's parity evidence) and separately weaken chapter_ids' declared
+	// foreign_key without removing the column, to exercise both diagnostics
+	// — and to prove a fully-removed column reports only
+	// profile_column_removed, not also profile_column_weakened for the same
+	// field (review finding minor #4: reporting both would just be the same
+	// drift twice).
 	definition := filepath.Join(project, "data", "plotlines", ".collection", "definition.yaml")
 	content := readFile(t, definition)
 	content = strings.Replace(content, "  entity_ids:\n    type: any\n    required: false\n    foreign_key: entities\n", "", 1)
+	content = strings.Replace(content, "foreign_key: chapters\n  event_ids:", "foreign_key: not-chapters\n  event_ids:", 1)
 	writeFile(t, definition, content)
 
 	g, err := Load(project)
@@ -198,23 +204,32 @@ func TestProfileDriftDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var fkRemoved, columnRemoved []string
+	var weakened, columnRemoved []string
 	for _, i := range issues {
-		if i.Code == "profile_foreign_key_removed" && i.getString("collection") == "plotlines" {
-			fkRemoved = append(fkRemoved, i.getString("field"))
+		if i.getString("collection") != "plotlines" {
+			continue
+		}
+		if i.Code == "profile_column_weakened" {
+			weakened = append(weakened, i.getString("field"))
 			if i.severity() != "warning" {
 				t.Fatalf("expected a warning, got %s", i.severity())
 			}
 		}
-		if i.Code == "profile_column_removed" && i.getString("collection") == "plotlines" {
+		if i.Code == "profile_column_removed" {
 			columnRemoved = append(columnRemoved, i.getString("field"))
 		}
 	}
-	if !contains(fkRemoved, "entity_ids") {
-		t.Errorf("expected profile_foreign_key_removed for plotlines.entity_ids, got %v", fkRemoved)
+	if !contains(weakened, "chapter_ids") {
+		t.Errorf("expected profile_column_weakened for plotlines.chapter_ids, got %v", weakened)
+	}
+	if contains(weakened, "entity_ids") {
+		t.Errorf("expected no profile_column_weakened for a fully-removed column (entity_ids), got %v", weakened)
 	}
 	if !contains(columnRemoved, "entity_ids") {
 		t.Errorf("expected profile_column_removed for plotlines.entity_ids (fully dropped), got %v", columnRemoved)
+	}
+	if contains(columnRemoved, "chapter_ids") {
+		t.Errorf("expected no profile_column_removed for a still-present, merely weakened column (chapter_ids), got %v", columnRemoved)
 	}
 }
 

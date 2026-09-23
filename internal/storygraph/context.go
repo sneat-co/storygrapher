@@ -460,12 +460,27 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 	}
 
 	charOmitted := 0
-	contentEvicted := 0
 
 	returned := func() int {
 		n := 0
 		for _, name := range resultCollectionOrder {
 			n += len(records.get(name))
+		}
+		return n
+	}
+
+	// contentEvicted counts records currently in the response with
+	// content_evicted set — computed fresh each time, never tracked as a
+	// running counter, so it can never drift out of sync with restoration
+	// (below) or with a record being dropped out of the response entirely.
+	contentEvicted := func() int {
+		n := 0
+		for _, name := range resultCollectionOrder {
+			for _, r := range records.get(name) {
+				if v, ok := r["content_evicted"].(bool); ok && v {
+					n++
+				}
+			}
 		}
 		return n
 	}
@@ -482,7 +497,7 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 				TruncatedCount:                total - returned(),
 				CharacterBudgetOmittedRecords: charOmitted,
 				TruncatedCharCount:            truncatedChars,
-				ContentEvictedRecords:         contentEvicted,
+				ContentEvictedRecords:         contentEvicted(),
 			},
 		}
 	}
@@ -498,6 +513,20 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 		// (reversed collection order, highest id first within a collection —
 		// the same sequence repeated list.pop() on a reversed dict would
 		// produce), before dropping any whole record.
+		//
+		// Blanking content and adding `content_evicted: true` only helps when
+		// the stripped content was longer than that marker costs to add; a
+		// short `content` field can make the response *grow*. So each strip
+		// is provisional: measure before and after, and revert immediately if
+		// it didn't shrink the response (review finding #1). evictedContents
+		// remembers the original text so it can be restored later if dropping
+		// whole records (below) freed up enough room.
+		type evictedContent struct {
+			record   Record
+			original string
+		}
+		var evictedContents []evictedContent
+
 		var popOrder []Record
 		for _, name := range reversedNames(resultCollectionOrder) {
 			list := records.get(name)
@@ -513,11 +542,25 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 			if length <= *charBudget {
 				break
 			}
-			if content, ok := r["content"].(string); ok && content != "" {
-				r["content"] = ""
-				r["content_evicted"] = true
-				contentEvicted++
+			content, ok := r["content"].(string)
+			if !ok || content == "" {
+				continue
 			}
+			r["content"] = ""
+			r["content_evicted"] = true
+			newLength, err := charLen(buildResponse())
+			if err != nil {
+				return nil, err
+			}
+			if newLength >= length {
+				// Stripping this one didn't help (or made it worse, e.g. a
+				// one-word content shorter than the marker) — revert and
+				// leave it for whole-record eviction below instead.
+				r["content"] = content
+				delete(r, "content_evicted")
+				continue
+			}
+			evictedContents = append(evictedContents, evictedContent{r, content})
 		}
 
 		for {
@@ -535,6 +578,26 @@ func BoundedContext(g *Graph, ids []string, chapterID *string, budget *int, cont
 			list := records.get(name)
 			records.set(name, list[:len(list)-1])
 			charOmitted++
+		}
+
+		// Review finding #1: dropping whole records above may have freed
+		// enough room that some earlier content-eviction was unnecessary.
+		// Restore in forward order (the reverse of evictedContents' eviction
+		// order, i.e. earliest-considered records first) while it still fits;
+		// a record already dropped from the response entirely is harmless to
+		// "restore" here — the mutation just never reaches the output.
+		for i := len(evictedContents) - 1; i >= 0; i-- {
+			e := evictedContents[i]
+			e.record["content"] = e.original
+			delete(e.record, "content_evicted")
+			length, err := charLen(buildResponse())
+			if err != nil {
+				return nil, err
+			}
+			if length > *charBudget {
+				e.record["content"] = ""
+				e.record["content_evicted"] = true
+			}
 		}
 	}
 

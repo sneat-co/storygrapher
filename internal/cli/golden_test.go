@@ -28,6 +28,13 @@ func TestGolden(t *testing.T) {
 		{"context_budget.json", []string{"context", "alice", "bob", "--budget", "3"}},
 		{"context_content_limit.json", []string{"context", "alice", "bob", "--content-limit", "5"}},
 		{"context_char_budget.json", []string{"context", "alice", "--char-budget", "5000"}},
+		// A tight budget that actually triggers eviction end-to-end: some
+		// content is stripped (content_evicted:true), some whole records are
+		// dropped, and — since dropping frees more room than stripping any
+		// one more record's content would — at least one record keeps its
+		// content (restoration; review finding SERIOUS #1). See
+		// internal/storygraph/eviction_test.go for the isolated unit tests.
+		{"context_char_budget_tight.json", []string{"context", "alice", "--char-budget", "1200"}},
 		{"explain_events.json", []string{"explain", "events/ledger-found"}},
 		{"explain_facts.json", []string{"explain", "facts/alice-london"}},
 		{"knowledge.json", []string{"knowledge", "alice", "--at-world-event", "secret-revealed"}},

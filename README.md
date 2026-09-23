@@ -38,6 +38,14 @@ go test ./...
 
 Copy `templates/story/` into a new Git repository to start a story. Install `skills/storygrapher/SKILL.md` in an agent's skill directory, or point the agent at it. The sample is in `examples/ashes/`. Run the commands from this repository root, or install the `storygrapher` binary anywhere on the agent's `PATH`.
 
+## Development
+
+This module holds itself to 100% statement coverage (`scripts/coverage-gate.sh`, the same script CI runs). Enable the local pre-push hook once per clone so a branch never reaches a pull request below the bar (gofmt, `go vet`, `go build`, `go test` + the coverage gate):
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ## Command reference
 
 - `storygrapher --project PATH validate` — reference integrity and story rules. Exit 1 means one or more blocking (un-suppressed error-severity) diagnostics; exit 2 means invalid input (e.g. not a StoryGrapher project). Diagnostic codes include the original `unknown_reference`, `missing_required_field`, `invalid_chapter_number`, `duplicate_chapter_number`, `invalid_event_status`, `missing_physical_flag`, `invalid_world_date`, `character_action_after_death`, `object_used_after_destruction`, `invalid_fact_status`, `unknown_fact_value`, `invalid_temporal_range`, `world_time_reversal`, plus `empty_collection` (error: a collection's records directory has candidate files but loaded zero records), `ambiguous_id` (warning: an ID used in more than one collection), `profile_foreign_key_removed` and `profile_column_removed` (warnings: a story's own collection definition dropped a foreign key or column the starter template declares).

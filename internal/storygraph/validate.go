@@ -321,6 +321,21 @@ func Validate(g *Graph) ([]*Diagnostic, error) {
 	}
 	issues = append(issues, drift...)
 
+	// Intentional deviation from storygrapher/cli.py's original resolution
+	// matching (review finding minor #5): Python compared
+	// saved.get("proposed_event_id") (None when the key is absent from the
+	// diagnostics record) against issue["proposed_event"] (always a string,
+	// "" for a diagnostic with no real event — e.g. ambiguous_id,
+	// empty_collection, profile_column_removed/weakened). None == "" is
+	// False in Python, so a saved resolution had to spell out
+	// "proposed_event_id: \"\"" (and "conflicts_with_id: \"\"") explicitly
+	// to resolve one of those non-event diagnostics — omitting the field
+	// entirely, the natural way to write "not applicable", silently never
+	// matched. recordString below returns "" uniformly whether the YAML key
+	// is absent, explicit null, or an explicit empty string, so the Go port
+	// does not require that boilerplate. This is a deliberate improvement,
+	// not an oversight: nothing depends on rejecting an absent field the
+	// way Python's stricter identity comparison accidentally did.
 	suppressible := map[string]bool{"world_time_reversal": true}
 	for _, issue := range issues {
 		for _, saved := range g.ordered("diagnostics") {
@@ -465,8 +480,15 @@ func ambiguousIDDiagnostics(g *Graph) []*Diagnostic {
 		}
 		sorted := append([]string(nil), collections...)
 		sort.Strings(sorted)
-		issue := newDiagnostic("ambiguous_id", "warning", id, "", "",
+		// The colliding id is not necessarily an entity — the id could
+		// equally belong to chapters, events, or any other collection (see
+		// TestAmbiguousIDDiagnostic's own fixture: a chapter id colliding
+		// with an entity id). Reusing the generic "entity" field here would
+		// mislabel it, so ambiguous_id gets its own "id" field instead
+		// (review finding minor #5).
+		issue := newDiagnostic("ambiguous_id", "warning", "", "", "",
 			fmt.Sprintf("%s is used in more than one collection: %s", id, strings.Join(sorted, ", ")))
+		issue.set("id", id)
 		issue.set("collections", sorted)
 		issues = append(issues, issue)
 	}

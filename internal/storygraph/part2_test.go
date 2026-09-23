@@ -253,10 +253,16 @@ func TestAmbiguousIDDiagnostic(t *testing.T) {
 	}
 	found := false
 	for _, i := range issues {
-		if i.Code == "ambiguous_id" && i.getString("entity") == "alice" {
+		if i.Code == "ambiguous_id" && i.getString("id") == "alice" {
 			found = true
 			if i.severity() != "warning" {
 				t.Fatalf("expected a warning, got %s", i.severity())
+			}
+			// The colliding id is a chapter, not an entity (see the fixture
+			// above) — ambiguous_id must not mislabel it via the generic
+			// "entity" field (review finding minor #5).
+			if i.getString("entity") != "" {
+				t.Fatalf("expected no entity field on ambiguous_id, got %q", i.getString("entity"))
 			}
 		}
 	}

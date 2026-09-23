@@ -22,7 +22,7 @@ This is a critical design review, not an implementation plan. Nothing in StoryGr
 12. [StoryGrapher ↔ CodeGrapher](#storygrapher--codegrapher)
 13. [Final assessment](#13-final-assessment)
 - [Appendix A: measurements and how to reproduce](#appendix-a-measurements-and-how-to-reproduce)
-- [Appendix B: review round 1 disposition](#appendix-b-review-round-1-disposition)
+- [Appendix B: review disposition](#appendix-b-review-disposition)
 
 ---
 
@@ -47,7 +47,7 @@ The real story shows how the system is used in practice:
 - Famine's Castle has 22 chapter records, 1 drafted chapter plus a fragment, and 30 events, all `proposed`.
 - It has 33 entities, 13 facts, 11 relationships, 19 questions, 1 plotline and 5 artifacts in 2 custom categories.
 - It has **0 knowledge records, 0 diagnostics and 0 `world_at` values**.
-- About 8k words of planning text sit in Markdown documents outside the graph: character profiles, plans, analysis and style notes. There are also the 3.5k-word source bible and 1.9k words of chapter drafts.
+- About 8k words of planning text sit in Markdown documents outside the graph: character profiles, plans, analysis and style notes. There are also the 3.5k-word source bible and 1.7k words of chapter drafts.
 
 **How much evidence this is.** The whole Famine's Castle repository was written in about three hours: 30 commits between 2026-09-22 22:07 and 2026-09-23 00:54. Findings about *usage* ("agents did X", "a practice held") come from one short, agent-heavy session. They are strong signals, not established patterns. Findings about *what the format can express* do not depend on how long it has been used.
 
@@ -175,7 +175,7 @@ This is the single most important finding. The proposal is in §10, M2.
 - `director-records-first-refusal`: "This event happens after the refusal; *its chapter placement is a proposed reveal point*." The author is using `chapter_id` to mean "where the reader sees it", which destroys "when it happens".
 - `past-food-vomiting` is two things in one record: an earlier incident whose timing is undecided (world) and Cian remembering it at the first supper (presentation). It carries `action: remembers`, `frame: flashback` and `physical: true`.
 - The source bible's own example of the distinction is off-page backstory: "the director's child underwent an early version of the program = event; the protagonist discovers an old photograph = scene". Such an event has no chapter, but `chapter_id` is required.
-- `frame` is defined on *both* events and scenes, so it is unclear which layer owns it. Famine's Castle put it on the presentation layer: before `cbff934`, `scenes/arrival-crossing` and `scenes/sugar-cube-handoff` carried `frame: flashback`. Only one event, `past-food-vomiting`, ever carried a frame. That is the right layer. The schema should make it the only one.
+- `frame` is defined on *both* events and scenes, so it is unclear which layer owns it. Famine's Castle put it on the presentation layer: before `cbff934`, `scenes/arrival-crossing` and `scenes/sugar-cube-handoff` carried `frame: flashback`. Only one event, `past-food-vomiting`, ever carried a frame, and it still does. The presentation layer is the right owner, and the schema should make it the only one.
 - Event `order` is used as a presentation coordinate. Chapter 1's four events have `order` 1–4, identical to its beat order, so the event records narrative position, not world order.
 
 ### S3. Scenes were tried and rejected. Their structure went into prose
@@ -232,17 +232,6 @@ The editorial analysis asks for "one friendship [as] the spine of Book 1 … for
 
 Stored order numbers are already inconsistent (S3). The plotline lists are a risk that has not materialised yet.
 
-### S11. A story can silently weaken its own schema
-
-Compared with the StoryGrapher templates, Famine's Castle's collection definitions dropped:
-
-- the `foreign_key` declarations on plotline `entity_ids`, `chapter_ids` and `event_ids` (now `type: any`);
-- `participant_ids`, `plotline_ids` and `scene_id` on events;
-- `aliases` on entities;
-- `revealed_in_*` on facts.
-
-On a copy of the story, adding a dangling `event_ids: no-such-event` to the plotline makes `storygrapher validate` return `[]` with exit 0. Only the story's own `validate-story.py` catches it, which is why that script exists. This also defeats the spec's acceptance criterion `participants-and-plotlines` ("Missing participant or plotline references are deterministic errors"). Schema-driven integrity is only as strong as the schema, and nothing compares a story's definitions against the profile it claims to use.
-
 ### S9. Two tools, duplicated logic, no version guard, one silent pass
 
 The documented workflow is "run `ingitdb validate` and `storygrapher validate`". On the reviewed VM:
@@ -251,7 +240,7 @@ The documented workflow is "run `ingitdb validate` and `storygrapher validate`".
 - `ingitdb select --from=events` returns nothing.
 - StoryGrapher's own loader reads 124 records.
 
-The installed inGitDB binary (built 2026-07-16, "version unknown") predates the `records_dir: '.'` layout, which needs v0.67.0. The round-1 reviewer built inGitDB v0.67.0 from the local `ingitdb-cli` clone. It loads every record and flags the same broken foreign key as StoryGrapher. **The parsers agree once the version is right.** The defects are elsewhere:
+The installed inGitDB binary (built 2026-07-16, "version unknown") predates the `records_dir: '.'` layout, which needs v0.67.0. The round-1 reviewer built inGitDB from the local `ingitdb-cli` clone (v0.67.0 plus two commits, `a5c3002`). It loads every record and flags the same broken foreign key as StoryGrapher. **The parsers agree once the version is right.** The defects are elsewhere:
 
 - nothing declares or checks the minimum inGitDB version;
 - a zero-record pass is reported as success;
@@ -264,6 +253,17 @@ The skill already warns agents to "check record counts so an accidentally skippe
 - **Age.** The protagonist's age appears in 9 files: the fact, the entity, the event `content` and its README copy, the chapter record, the draft and three character documents. The draft's "eleven" is legitimate prose; the other 8 are planning restatements. Commit `855eaf6` moved the age from "11–12" to 12 in 6 files without touching the structured fact (still "about 11–12"). Commit `b79863f` moved it from 12 to 11 in 8 files, including the fact.
 - **Ticket mechanic.** The first-meal ticket mechanic is narrated in `food-economy`, three events, two chapter records, `questions/food-rules`, two food artifacts, the director's plan and the protagonist's plan.
 - **Boilerplate.** "Candidate progression, not settled canon." is repeated in 19 event `content` fields and their READMEs (38 occurrences). The status field already says `proposed`.
+
+### S11. A story can silently weaken its own schema
+
+Compared with the StoryGrapher templates, Famine's Castle's collection definitions dropped:
+
+- the `foreign_key` declarations on plotline `entity_ids`, `chapter_ids` and `event_ids` (now `type: any`);
+- `participant_ids`, `plotline_ids` and `scene_id` on events;
+- `aliases` on entities;
+- `revealed_in_*` on facts.
+
+On a copy of the story, adding a dangling `event_ids: no-such-event` to the plotline makes `storygrapher validate` return `[]` with exit 0. Only the story's own `validate-story.py` catches it, which is why that script exists. This also defeats the spec's acceptance criterion `participants-and-plotlines` ("Missing participant or plotline references are deterministic errors"). Schema-driven integrity is only as strong as the schema, and nothing compares a story's definitions against the profile it claims to use.
 
 ### Where the model works elegantly (preserve)
 
@@ -292,7 +292,7 @@ The skill already warns agents to "check record counts so an accidentally skippe
 `context protagonist` returns 41,051 bytes: 51 records, 22 of the 30 events, and 17 of 22 chapters.
 
 - 8,929 characters were already truncated by the 2,000-character per-record cap.
-- Of the 25,188 `content` characters returned, 9,491 (about 38%, or about 23% of the bytes) are generated References text. `read_record` keeps the whole body as `content` (`cli.py:40`). Events carry none, so the share is highest on entities and chapters.
+- Of the 25,188 `content` characters returned, 8,731 (about 35%, or about 21% of the bytes) are generated References text, excluding the start markers. `read_record` keeps the whole body as `content` (`cli.py:40`). Events carry none, so the share is highest on entities and chapters.
 - Questions: 0 returned. None of the 19 questions has `related_id: protagonist`; the three that set it all point at `director`.
 
 With `--char-budget 8000`, the budget loop drops collections in reverse declaration order: questions, plotlines, knowledge, scenes, events, facts, relationships, chapters, entities (`cli.py:286,363`). The result keeps **5 entity profiles and 1 chapter and drops all events, facts and relationships**. The structured, checkable data goes first and prose goes last, which is the inverse of what an agent needs.
@@ -333,7 +333,7 @@ For a leaf node (`context sugar-cube`) the output is tight and useful. The one-h
 | Whether prose contradicts recorded facts | AI-assisted, deterministically scoped | The graph selects the facts about entities mentioned in the chapter. The LLM checks only those. |
 | Is a reaction psychologically credible? Does a motif shift land? Is a hint subtle enough? | Inherently interpretive | Keep in the skill and label as AI judgement. |
 
-**Where the model cuts LLM context.** "Can Kelleher refer to the button's meaning in the ch. 20 beat?" today needs the director profile, the plan, a question body and several chapters, tens of kilobytes. With holder stances (M2) and beats (M1), it is one query: `knows director button-meaning --at beat:20-directors-smile/*` → `unaware (author direction; until: none)`. That is a few hundred bytes, with no LLM needed. The motif occurrence list in S7 is the analogous case for interpretive work: the LLM still judges, over a much smaller input.
+**Where the model cuts LLM context.** "Can Kelleher refer to the button's meaning in the ch. 20 beat?" today needs the director profile, the plan, a question body and several chapters, tens of kilobytes. With holder stances (M2) and beats (M1), it is one query: `knows director --at beat:directors-smile --about button-meaning` → `unaware (author direction; until: none)`. That is a few hundred bytes, with no LLM needed. The motif occurrence list in S7 is the analogous case for interpretive work: the LLM still judges, over a much smaller input.
 
 **Where determinism would be counterproductive:**
 
@@ -419,7 +419,7 @@ These are concrete decisions worth protecting during any redesign.
 
 ## 10. Proposed improvements
 
-Every recommendation below states its problem, example, change, benefits, costs and migration. Examples use Famine's Castle IDs. The experiments (E1–E7) use a shorter set of fields: problem, example, what to try, what success looks like, cost and migration.
+Every M and S recommendation below states its problem, example, change, benefits, costs and migration; Defer items are one-line notes. Examples use Famine's Castle IDs. The experiments (E1–E7) use a shorter set of fields: problem, example, what to try, what success looks like, cost and migration.
 
 ### Must address now
 
@@ -568,7 +568,7 @@ These are foundational. Each one encodes a mistake into every record written fro
     - entities (`planned/candidate`);
     - questions (`open`);
     - the story README redefines `accepted`.
-  - **The implementation contradicts its own spec.** The acceptance criterion `statuses-and-diagnostics` requires a "rejected alternative". `context` filters `rejected` records out (`cli.py:288,316`), but `validate` refuses `rejected` as an event or fact status (`cli.py:184,222`).
+  - **The implementation contradicts its own spec.** The acceptance criterion `statuses-and-diagnostics` requires a "rejected alternative". `context`'s reader filter (`--at-chapter`) excludes `rejected` records (`cli.py:288,316`), but `validate` refuses `rejected` as an event or fact status (`cli.py:184,222`).
   - `disputed` is an in-world state on an authorial axis.
 - **Example.** The 38 "Candidate progression, not settled canon." strings show that `status` alone did not feel trustworthy to agents. The README's "`accepted` means … not author-confirmed" shows the ladder being reinterpreted per repository.
 - **Change.**
@@ -589,7 +589,7 @@ These are foundational. Each one encodes a mistake into every record written fro
 
 - **Problem.**
   - StoryGrapher's skill requires a References section in every item README. Famine's Castle implements it with a story-local generator that writes the section *into the record file*.
-  - Those blocks are 46% of the content StoryGrapher loads and about 38% of the `content` characters returned by `context protagonist`. They rewrite neighbouring files on every edit.
+  - Those blocks are 46% of the content StoryGrapher loads and about 35% of the `content` characters returned by `context protagonist`. They rewrite neighbouring files on every edit.
   - Links exist in three forms: front-matter foreign keys, backtick prose mentions ("Linked beats: `events/…`") and generated lists, plus a hard-coded `EDITORIAL_REFS` table.
 - **Example.** Adding one relationship to `protagonist` rewrites `entities/protagonist/README.md` and every linked item's README. Two branches doing this conflict.
 - **Change.**
@@ -598,7 +598,7 @@ These are foundational. Each one encodes a mistake into every record written fro
   - Links that matter are front-matter references. Prose uses one inline syntax: `[[sugar-cube]]` when the ID is unique, otherwise `[[artifacts.food/sugar-cube]]`. The indexer reads these as typed `mentions` edges.
   - Editorial links become `about:` lists on questions (S-5) or prose mentions, not a Python table.
   - The skill's "References section" rule is replaced by "run `storygrapher refs`".
-- **Benefits.** Clean diffs, fewer conflicts, 38–46% less text for agents to read, and prose mentions that `impact` can query.
+- **Benefits.** Clean diffs, fewer conflicts, 35–46% less text for agents to read, and prose mentions that `impact` can query.
 - **Costs.** A reference parser, a skill change, and a one-off cleanup commit per story.
 - **Migration.**
   - Delete generated blocks and convert "Linked …: `x`" lines to `[[x]]`.
@@ -638,7 +638,7 @@ These are foundational. Each one encodes a mistake into every record written fro
   - (a) Port to Go now and consume inGitDB's record loading as a library.
   - (b) Stay in Python and make `ingitdb validate --json` the single source of loaded records.
 
-  **Recommendation: (a).** The precondition is verified: inGitDB v0.67.0 is built on importable Go modules, `github.com/ingitdb/ingitdb-go/ingitdb` v0.7.3 (with `RecordsDir`, Markdown support and a validator package) and `github.com/ingitdb/dalgo2ingitdb` v0.6.1.
+  **Recommendation: (a).** The precondition is verified: inGitDB v0.67.0 is built on importable Go modules, `github.com/ingitdb/ingitdb-go/ingitdb` v0.7.0 (with `RecordsDir`, Markdown support and a validator package) and `github.com/ingitdb/dalgo2ingitdb` v0.6.0; `main` has since moved to v0.7.3 and v0.6.1.
 - **Benefits.** One implementation of layout and foreign-key semantics. The fleet install and upgrade path. The same binary on every machine. The 24 existing tests become a parity suite.
 - **Costs.** One focused port, cheapest now at 456 lines. Losing Python's quick-scripting convenience for story-local checks (these can remain scripts).
 - **Migration.** None for story repositories.
@@ -665,7 +665,7 @@ These are important but do not block experimentation.
 - **Example.** "No button ritual before `button-ritual-created`" is restated in about 12 places, and no tool can check it.
 - **Change.**
   - `exists: {from: event, until: event}` on any entity or stateful fact.
-  - Rule: an event participant with role `agent` or `present`, or a beat whose depicted time falls outside the entity's lifespan, is an error unless the beat's `frame` is non-ordinary. Death is `until: <death event>`; destruction is the same for an object; restoration opens a new window.
+  - Rule: an event participant with role `agent` or `present`, or a beat whose depicted time falls outside the entity's lifespan, is an error unless the beat's `frame` is non-factual (dream, imagined, hypothetical). Flashbacks are checked like any other beat. Death is `until: <death event>`; destruction is the same for an object; restoration opens a new window.
 - **Benefits.** One generic rule replaces three verb-specific ones and a required boolean. The button constraint becomes checkable.
 - **Costs.** A lifespan evaluator on top of S-1. Rewriting the death and destruction tests in terms of lifespans.
 - **Migration.** `physical` is ignored, then removed. `dies`/`destroyed`/`restored` events are converted to lifespans by a script.
@@ -828,7 +828,7 @@ The right design is not yet clear for these. Prototype before specifying.
 | `source` + `source_kind` + `source_ref` + `derived_from` | One structured `source` (string or `{ref, kind, hash, derived_from}`) | One field to read, and the string form stays compatible. |
 | Diagnostics columns `entity_id`, `proposed_event_id`, `conflicts_with_id` | `evidence: [refs]` + `rule` + `resolution` | A generic shape for all rules. |
 | `questions.related_id` | `about: [ids]` | Multi-target, typed. |
-| Per-category collections (`artifacts.food`) | Optional: one entity namespace + a `kinds.yaml` registry with per-kind columns | Removes split identities. Needs an inGitDB check for per-kind schemas; if impossible, keep collections but enforce global IDs (M5). |
+| Per-category collections (`artifacts.food`) | Optional: one entity namespace + a `kinds.yaml` registry with per-kind columns | Removes split identities. Needs an inGitDB check for per-kind schemas; if impossible, keep collections and require typed references for colliding IDs (M5). |
 | YAML record + README pair | Markdown with front matter (E6) | Halves files. Needs an experiment first. |
 | Legacy loaders (`data/`, `$records`, hard-coded `REFERENCES`) | Nothing | Two repositories exist. Break compatibility now. |
 | Generated References | `show`/`refs` on demand | Derived data should be computed, not stored. |
@@ -983,17 +983,17 @@ Run from `trakhimenok/famines-castle@cbff934` with `PYTHONPATH` pointing at `sne
 | Char-budget eviction | `… context protagonist --char-budget 8000` | Keeps 5 entities + 1 chapter; drops all events, facts, relationships |
 | Unknown ID handling | `… context Cian nonexistent-id` | 0 records, exit 0 |
 | Generated boilerplate share (loaded) | Sum of `content` after the `<!-- storygrapher:references:start -->` marker (marker excluded) ÷ total `content` | 31,234 / 67,214 characters (46%) |
-| Generated boilerplate share (`context protagonist`) | The same, over returned records | 9,491 / 25,188 `content` characters (~38%) |
+| Generated boilerplate share (`context protagonist`) | The same, over returned records (start markers excluded) | 8,731 / 25,188 `content` characters (~35%) |
 | Cross-collection ID collisions | Folder names present in more than one collection | 7: concession, directors-child, girls-school, hold-the-line-button, period, protagonist, sugar-cube |
 | Weakened schema (S11) | Add `no-such-event` to plotline `event_ids` on a copy, run both validators | `storygrapher validate` → `[]`, exit 0; `validate-story.py` → exit 1 |
-| Current inGitDB | inGitDB v0.67.0 built from the local `ingitdb-cli` clone (round-1 reviewer) | Loads all records; flags the same broken foreign key as StoryGrapher |
+| Current inGitDB | inGitDB v0.67.0+2 (`a5c3002`) built from the local `ingitdb-cli` clone (round-1 reviewer) | Loads all records; flags the same broken foreign key as StoryGrapher |
 | World dates | `grep -r world_at events` | none |
 | Knowledge records | `ls knowledge` | the collection is not declared |
 | Partial date support | `date.fromisoformat("1983-08")` | `ValueError` |
-| Age duplication | `grep -rl -i "eleven\|ageAtStart"` | 9 files |
+| Age duplication | `grep -rlEi "eleven\|ageAtStart"` | 9 files |
 | Test suite | `python3 -m unittest discover -s tests` | 24 tests OK |
 
-## Appendix B: review round 1 disposition
+## Appendix B: review disposition
 
 An independent adversarial reviewer (round 1) checked the draft against all three repositories and returned 2 blockers, 10 serious and 14 minor findings. All blocking and serious findings were fixed in this document:
 
@@ -1002,7 +1002,7 @@ An independent adversarial reviewer (round 1) checked the draft against all thre
 - **inGitDB.** It is an outdated binary, not a parser disagreement (S9). M6's library precondition is verified.
 - **New finding S11.** A story can silently weaken its own schema.
 - **Question facts** are corrected (§3.2, §5.2, S-5).
-- **Context boilerplate** is measured at 38%, not "most".
+- **Context boilerplate** is measured at 35%, not "most".
 - **M2 examples** are rebuilt on real records; `undecided` and `ambiguous` are separated, and there is no default truth on migration.
 - **ID collisions:** all 7 are listed and M5's scope is defined.
 - **Invented chronology** ("years before") is removed.
@@ -1014,3 +1014,17 @@ Minor findings were fixed as well: the CodeGrapher version, the provenance value
 
 **Declined:** none.
 
+**Round 2.** A second independent reviewer verified every round-1 fix against the repositories and returned 0 blockers, 0 serious and 11 minor findings (land: yes). All 11 were fixed:
+
+- the context boilerplate share now excludes start markers (35%);
+- the inGitDB module versions at v0.67.0 are v0.7.0 and v0.6.0, and the tested binary is v0.67.0+2;
+- S-2's lifespan rule no longer exempts flashbacks;
+- M3 names `context`'s reader filter precisely;
+- the `knows` example uses the S-6 syntax;
+- the §10 intro scopes the template to M and S items;
+- S11 now follows S10;
+- S2 no longer reads as endorsing the frame on `past-food-vomiting`;
+- the chapter-draft word count is 1.7k;
+- the Appendix A grep uses `-E`.
+
+The remaining finding applied to the Famine's Castle report.

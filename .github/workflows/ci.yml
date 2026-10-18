@@ -52,6 +52,7 @@ jobs:
       # with, but disabling this explicitly documents that decision rather
       # than leaving it to the shared workflow's default.
       disable-version-bumping: true
+      min_test_coverage_percent: 100
 
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

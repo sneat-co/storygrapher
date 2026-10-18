@@ -320,3 +320,21 @@ func TestValidatePersistedResolutionMismatchesAreEachChecked(t *testing.T) {
 		t.Fatalf("expected a resolved world_time_reversal to be marked suppressed")
 	}
 }
+
+func TestHasLayoutMismatchCandidates_ReadDirError(t *testing.T) {
+	fsys := fstest.MapFS{}
+	if hasLayoutMismatchCandidates(fsys, "nonexistent", "records") {
+		t.Errorf("expected false for nonexistent directory")
+	}
+}
+
+func TestGlobRecords_NonexistentDirectory(t *testing.T) {
+	fsys := fstest.MapFS{}
+	matches, err := globRecords(fsys, "nonexistent", "*.yaml")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("expected 0 matches, got %v", matches)
+	}
+}

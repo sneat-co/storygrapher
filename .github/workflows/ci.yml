@@ -44,7 +44,7 @@ jobs:
     # specscore/codegrapher's .github/workflows/ci.yml, which retired @v1 for
     # drifting patch releases behind while still accepting inputs it did not
     # implement).
-    uses: strongo/cicd/.github/workflows/workflow.yml@v1.25.2
+    uses: strongo/cicd/.github/workflows/workflow.yml@v1.27.0
 
     with:
       # This repository is private with no release automation (see the port's
@@ -64,7 +64,7 @@ jobs:
   # specscore-cli's own gate (.github/workflows/go-ci.yml's "test" job).
   coverage-gate:
     name: Coverage gate (100%)
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event.repository.private && vars.CI_RUNS_ON) || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -85,7 +85,7 @@ jobs:
   # must keep working on a machine without a C compiler.
   race-tests:
     name: go test -race
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event.repository.private && vars.CI_RUNS_ON) || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -102,7 +102,7 @@ jobs:
   # meant to find.
   go-mod-tidy:
     name: go.mod is tidy
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event.repository.private && vars.CI_RUNS_ON) || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

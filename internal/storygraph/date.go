@@ -1,7 +1,8 @@
 package storygraph
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"time"
 )
@@ -37,7 +38,7 @@ func (f flexTime) String() string {
 }
 
 func (f flexTime) MarshalJSON() ([]byte, error) {
-	return json.Marshal(f.String())
+	return json.Marshal(f.String(), jsonv1.DefaultOptionsV1())
 }
 
 // convertTimes walks a value decoded by yaml.v3 (maps, slices, scalars) and

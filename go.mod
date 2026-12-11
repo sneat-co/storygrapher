@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/spf13/cobra v1.10.2
-	github.com/strongo/buildinfo v0.3.12
+	github.com/strongo/buildinfo v0.3.13
 	gopkg.in/yaml.v3 v3.0.1
 )
 

@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Story graph format v0.2
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/story-graph-v02?op=request-change) |
 **Status:** Draft
 **Source Ideas:** —
 
@@ -1121,4 +1121,4 @@ The spec was checked against the review's final (round-2) text of M1–M5, S-1 a
 19. **The beat rule names its entities.** The review's S-2 checks "a beat whose depicted time falls outside the entity's lifespan" without saying which entity. This spec checks the beat's `pov` and the entities in its `uses`.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

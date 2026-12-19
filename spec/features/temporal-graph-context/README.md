@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Temporal story graph and bounded context
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/storygrapher/spec/features/temporal-graph-context?op=request-change) |
 **Status:** Draft
 **Source Ideas:** —
 
@@ -61,4 +61,4 @@ Given only the repository, installed skill and a new writer request in an indepe
 - Whether embedding retrieval materially improves recall after exact graph/alias lookup; defer until measured.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

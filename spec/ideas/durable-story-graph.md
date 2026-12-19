@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Draft
 ---
 
@@ -56,3 +56,6 @@ Git-native inGitDB collections, a context query, deterministic diagnostics, and 
 ## Open Questions
 
 None at this time.
+
+---
+*This document follows the https://specscore.org/idea-specification*
